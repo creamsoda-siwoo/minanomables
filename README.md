@@ -1,25 +1,34 @@
 # 🎲 다이스 월드 투어 (Dice World Tour)
 
 세계 도시를 사고, 건물을 올리고, 통행료로 상대를 파산시키는 **3D 실시간 멀티플레이 보드게임**입니다.
-**Next.js (App Router) + Supabase (Postgres · Realtime) + Three.js** 로 만들었고, Vercel 같은 서버리스 환경에 그대로 배포할 수 있습니다.
+**Next.js (App Router) + Supabase (Postgres · Realtime) + Three.js** 로 만들었고, Vercel에 배포되어 있습니다.
+
+🌐 **플레이: https://dice-world-tour-ifkoreans-projects.vercel.app**
 
 ## 빠른 시작
 
 ### 1. Supabase 준비
-- [Supabase](https://supabase.com)에서 프로젝트를 만들고, **SQL Editor**에 `supabase/migrations/20261125000000_game_rooms.sql` 내용을 붙여넣어 실행합니다.
+- 프로젝트의 **SQL Editor**에서 `supabase/migrations/` 의 SQL 두 개를 순서대로 실행합니다.
   (또는 Supabase CLI: `npx supabase link --project-ref <ref>` → `npx supabase db push`)
+- 게임 서버 비밀값을 만들고, 그 **sha256 해시**를 등록합니다:
+  ```sql
+  insert into public.game_server_secrets (hash)
+  values (encode(sha256(convert_to('<긴 임의의 비밀값>', 'UTF8')), 'hex'));
+  ```
 
 ### 2. 환경변수
 ```bash
 cp .env.example .env.local
 ```
-`Project Settings → API`에서 값을 복사합니다.
 
 | 변수 | 설명 |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트 URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon(publishable) 키 — 브라우저에서 읽기 + Realtime 구독 |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role 키 — **서버 전용**, 게임 상태 쓰기 (절대 공개 금지) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon(publishable) 키 — 읽기 + Realtime |
+| `GAME_SERVER_SECRET` | 위에서 만든 비밀값 — **서버 전용**, `game_rooms` 쓰기 함수 호출용 |
+
+> service_role 키는 쓰지 않습니다. 게임 서버는 `game_rooms` 전용 RPC 함수만 호출할 수 있어서,
+> 같은 Supabase 프로젝트의 다른 테이블에는 접근하지 못합니다.
 
 ### 3. 실행
 ```bash
@@ -30,17 +39,18 @@ npm run dev        # http://localhost:3000
 ### 로컬 Supabase로 개발 (Docker 필요)
 ```bash
 npx supabase start          # 마이그레이션 자동 적용
-npx supabase status         # 출력된 API URL / anon key / service_role key를 .env.local에
+npx supabase status         # API URL / anon key 를 .env.local 에 (GAME_SERVER_SECRET=local-dev-secret, seed.sql 로 자동 등록)
 npm run dev
 ```
 
 ### 배포 (Vercel)
-GitHub 저장소를 Vercel에 연결하고 위 환경변수 3개를 등록하면 끝입니다.
+Vercel 프로젝트 `dice-world-tour`가 이 GitHub 저장소에 연결되어 있어서, push 하면 자동으로 배포됩니다.
+새로 배포할 때는 저장소를 Vercel에 연결하고 위 환경변수 3개를 등록하면 됩니다.
 
 ## 실시간 구조
 
 ```
-브라우저 ──(POST /api/rooms/:code)──▶ Next.js Route Handler ──(service_role)──▶ Supabase game_rooms
+브라우저 ──(POST /api/rooms/:code)──▶ Next.js Route Handler ──(RPC + 비밀값)──▶ Supabase game_rooms
    ▲                                     · 게임 엔진으로 규칙 판정                       │
    │                                     · version 낙관적 잠금                           │
    └──────────── Supabase Realtime (postgres_changes) ◀─────────────────────────────────┘
@@ -83,9 +93,10 @@ components/
   GameView.jsx                  게임 화면, 연출 큐, 채팅·접속상태, tick 스케줄
 lib/
   game/engine.js, board.js, bot.js, timing.js   서버·클라이언트 공용 게임 엔진
-  server/rooms.js               Supabase 쓰기 + 낙관적 잠금 (서버 전용)
+  server/rooms.js               Supabase RPC 쓰기 + 낙관적 잠금 (서버 전용)
   client/                       Supabase 브라우저 클라이언트, 세션, 효과음
   BoardScene.js                 Three.js 3D 보드
-supabase/migrations/            DB 스키마 + RLS + Realtime 설정
+supabase/migrations/            DB 스키마 + RLS + Realtime + 게임 서버 RPC
+supabase/seed.sql               로컬 개발용 비밀값 등록
 test/sim.mjs                    봇 200판 규칙 검증 (`npm test`)
 ```
