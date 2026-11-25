@@ -1,0 +1,25 @@
+{
+  "name": "dice-world-tour",
+  "version": "1.0.0",
+  "description": "3D 실시간 멀티플레이 부루마블 장르 보드게임",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/sim.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/creamsoda-siwoo/minanomables.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/creamsoda-siwoo/minanomables/issues"
+  },
+  "homepage": "https://github.com/creamsoda-siwoo/minanomables#readme",
+  "dependencies": {
+    "express": "^4.22.3",
+    "socket.io": "^4.8.4",
+    "three": "^0.170.0"
+  }
+}

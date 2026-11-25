@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>다이스 월드 투어</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <!-- 로비 -->
+  <section id="lobby" class="screen active">
+    <div class="lobby-card">
+      <h1 class="logo">다이스 월드 투어<small>DICE WORLD TOUR · 3D 실시간 보드게임</small></h1>
+      <label class="field">닉네임<input id="nameInput" maxlength="12" placeholder="닉네임을 입력하세요" /></label>
+      <button id="createBtn" class="btn primary big">🏠 새 방 만들기</button>
+      <div class="join-row">
+        <input id="codeInput" maxlength="5" placeholder="방 코드" />
+        <button id="joinBtn" class="btn">입장</button>
+      </div>
+      <h3>열려 있는 방</h3>
+      <ul id="roomList" class="room-list"><li class="empty">아직 열린 방이 없어요</li></ul>
+      <details class="rules">
+        <summary>📖 게임 규칙</summary>
+        <ul>
+          <li>주사위 두 개를 굴려 이동합니다. <b>더블</b>이면 한 번 더! (3연속 더블은 무인도행)</li>
+          <li>도시에 도착하면 <b>땅 → 별장 → 빌딩 → 호텔</b>을 한 번에 지을 수 있어요. 호텔은 출발지를 한 바퀴 돈 뒤부터!</li>
+          <li>호텔까지 지은 도시에 다시 도착하면 <b>랜드마크</b> 건설 (인수 불가, 통행료 최고).</li>
+          <li>상대 도시에서 통행료를 내면 <b>2배 가격으로 인수</b>할 수 있습니다.</li>
+          <li>🏝️ 무인도: 3턴 갇힘 (더블·탈출비·탈출권으로 탈출) / ✈️ 세계여행: 다음 턴 원하는 칸으로 / 🎉 축제: 내 도시 통행료 2배</li>
+          <li>🃏 행운카드: 천사카드, 강제매각, 태풍 등 / 🏛️ 국세청: 부동산의 10% 세금</li>
+          <li>🏆 승리: 상대 전원 파산 · <b>트리플 독점</b>(3개 색상 세트) · <b>라인 독점</b>(한 변 전체) · <b>관광지 독점</b>(4곳) · 30라운드 후 자산 1위</li>
+          <li>🎯 굴리기 전에 <b>홀/짝</b>을 고르면 그 쪽이 나올 확률이 올라가요.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 대기실 -->
+  <section id="waiting" class="screen">
+    <div class="lobby-card">
+      <h2>대기실</h2>
+      <div class="code-box">방 코드 <b id="roomCode">-----</b> <button id="copyLink" class="btn small">🔗 초대 링크 복사</button></div>
+      <ul id="waitPlayers" class="wait-players"></ul>
+      <div class="row">
+        <button id="addBotBtn" class="btn">🤖 봇 추가</button>
+        <button id="startBtn" class="btn primary">▶ 게임 시작</button>
+      </div>
+      <p id="waitHint" class="hint"></p>
+      <button id="leaveBtn" class="btn ghost">나가기</button>
+    </div>
+  </section>
+
+  <!-- 게임 -->
+  <section id="game" class="screen">
+    <div id="canvasWrap"></div>
+    <div id="players" class="players"></div>
+    <div id="topbar">
+      <span id="roundInfo"></span>
+      <button id="muteBtn" class="btn small ghost" title="소리">🔊</button>
+      <button id="camBtn" class="btn small ghost" title="카메라 초기화">🎥</button>
+      <button id="logBtn" class="btn small ghost" title="기록/채팅">💬</button>
+      <button id="exitBtn" class="btn small ghost" title="나가기">🚪</button>
+    </div>
+    <div id="actionPanel" class="action-panel">
+      <div id="turnText" class="turn-text"></div>
+      <div id="timer" class="timer"><div></div></div>
+      <div id="actions" class="actions"></div>
+    </div>
+    <div id="sidePanel" class="side-panel">
+      <div id="log" class="log"></div>
+      <div id="chatBox" class="chat"></div>
+      <div class="emotes" id="emotes"></div>
+      <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="120" placeholder="메시지 입력..." autocomplete="off" /><button class="btn small">전송</button></form>
+    </div>
+    <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+    <div id="cardPop" class="card-pop hidden"></div>
+    <div id="tooltip" class="tooltip hidden"></div>
+    <div id="fx"></div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
