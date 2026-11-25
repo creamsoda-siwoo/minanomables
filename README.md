@@ -1,56 +1,91 @@
 # 🎲 다이스 월드 투어 (Dice World Tour)
 
 세계 도시를 사고, 건물을 올리고, 통행료로 상대를 파산시키는 **3D 실시간 멀티플레이 보드게임**입니다.
-브라우저만 있으면 친구와 방 코드(또는 초대 링크)로 함께 플레이할 수 있어요. 봇을 넣으면 혼자서도 할 수 있습니다.
+**Next.js (App Router) + Supabase (Postgres · Realtime) + Three.js** 로 만들었고, Vercel 같은 서버리스 환경에 그대로 배포할 수 있습니다.
 
-## 실행 방법
+## 빠른 시작
 
+### 1. Supabase 준비
+- [Supabase](https://supabase.com)에서 프로젝트를 만들고, **SQL Editor**에 `supabase/migrations/20261125000000_game_rooms.sql` 내용을 붙여넣어 실행합니다.
+  (또는 Supabase CLI: `npx supabase link --project-ref <ref>` → `npx supabase db push`)
+
+### 2. 환경변수
+```bash
+cp .env.example .env.local
+```
+`Project Settings → API`에서 값을 복사합니다.
+
+| 변수 | 설명 |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트 URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon(publishable) 키 — 브라우저에서 읽기 + Realtime 구독 |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role 키 — **서버 전용**, 게임 상태 쓰기 (절대 공개 금지) |
+
+### 3. 실행
 ```bash
 npm install
-npm start          # http://localhost:3000
+npm run dev        # http://localhost:3000
 ```
 
-- 같은 와이파이에 있는 친구는 `http://<내 IP>:3000` 으로 접속하면 됩니다.
-- 인터넷 친구와 하려면 Render / Railway / Fly.io 같은 Node.js 호스팅에 올리면 됩니다 (`PORT` 환경변수 지원).
-- `npm test` : 봇끼리 게임 200판을 돌리는 규칙 검증 시뮬레이션
+### 로컬 Supabase로 개발 (Docker 필요)
+```bash
+npx supabase start          # 마이그레이션 자동 적용
+npx supabase status         # 출력된 API URL / anon key / service_role key를 .env.local에
+npm run dev
+```
+
+### 배포 (Vercel)
+GitHub 저장소를 Vercel에 연결하고 위 환경변수 3개를 등록하면 끝입니다.
+
+## 실시간 구조
+
+```
+브라우저 ──(POST /api/rooms/:code)──▶ Next.js Route Handler ──(service_role)──▶ Supabase game_rooms
+   ▲                                     · 게임 엔진으로 규칙 판정                       │
+   │                                     · version 낙관적 잠금                           │
+   └──────────── Supabase Realtime (postgres_changes) ◀─────────────────────────────────┘
+   └──────────── Realtime Presence(접속 상태) / Broadcast(채팅·이모티콘)
+```
+
+- **서버 권위 방식**: 클라이언트는 행동만 요청하고, 판정은 항상 서버의 게임 엔진(`lib/game/engine.js`)이 합니다.
+  RLS로 anon 키는 읽기만 가능하므로 브라우저에서 상태를 조작할 수 없습니다.
+- **낙관적 잠금**: 모든 쓰기는 `version` 조건부 UPDATE라서 동시 요청이 와도 상태가 꼬이지 않습니다.
+- **상주 서버 없이 봇/시간초과 처리**: 봇 차례나 제한시간이 되면 방의 클라이언트들이 `tick`을 요청하고,
+  서버가 시각(`bot_at`/`deadline`)과 버전을 검증해 딱 한 번만 진행합니다. (방장이 먼저, 다른 사람은 백업)
+- **플레이어 식별**: 브라우저마다 비밀 토큰을 만들고, 공개 ID는 그 해시입니다. 남의 ID를 알아도 대신 행동할 수 없습니다.
+- 새로고침·연결 끊김 후 같은 브라우저로 오면 자동 재접속. 결정 제한시간 30초(시간 초과한 플레이어는 이후 6초)에 지나면 AI가 대신 진행합니다.
 
 ## 게임 요소
 
 | 요소 | 설명 |
 |---|---|
-| 🎲 주사위 | 2개 굴림, **더블이면 한 번 더**, 3연속 더블은 무인도행. 굴리기 전 **홀/짝**을 고르면 그 쪽이 나올 확률 증가 |
-| 🏠 건설 | 땅 → 별장 → 빌딩 → 호텔을 한 번에 건설 (호텔은 한 바퀴 돈 뒤부터) |
-| 🏛️ 랜드마크 | 호텔까지 지은 도시에 다시 오면 건설 가능. **인수 불가**, 통행료 최고 |
+| 🎲 주사위 | 2개 굴림, **더블이면 한 번 더**, 3연속 더블은 무인도행. 굴리기 전 **홀/짝**을 고르면 그 쪽 확률 증가 |
+| 🏠 건설 | 땅 → 별장 → 빌딩 → 호텔을 한 번에 (호텔은 한 바퀴 돈 뒤부터) |
+| 🏛️ 랜드마크 | 호텔까지 지은 도시에 다시 오면 건설. **인수 불가**, 통행료 최고 |
 | 💥 인수 | 상대 도시에서 통행료를 낸 뒤 투자금의 2배로 빼앗기 |
 | 🏝️ 무인도 | 3턴 갇힘. 더블 / 100만 지불 / 탈출권으로 탈출 |
-| ✈️ 세계여행 | 다음 턴에 보드의 원하는 칸으로 이동 |
+| ✈️ 세계여행 | 다음 턴에 원하는 칸으로 이동 |
 | 🎉 축제 | 내 도시 하나의 통행료 2배 |
-| 🃏 행운카드 | 천사 카드(통행료 면제), 할인 쿠폰, 탈출권, 강제 매각, 태풍, 출발지/무인도/세계여행 이동 등 12종 |
+| 🃏 행운카드 | 천사 카드, 할인 쿠폰, 탈출권, 강제 매각, 태풍 등 12종 |
 | 🏛️ 국세청 | 보유 부동산 가치의 10% 납부 |
 | 🏁 출발 | 지나가면 월급 300만, 도착하면 내 도시 1단계 무료 건설 |
-| 🏆 승리 | 상대 전원 파산 · **트리플 독점**(색상 세트 3개) · **라인 독점**(한 변 전체) · **관광지 독점**(4곳) · 30라운드 후 총자산 1위 |
+| 🏆 승리 | 전원 파산 · **트리플 독점** · **라인 독점** · **관광지 독점** · 30라운드 후 총자산 1위 |
 
-같은 색 도시를 모두 가지면 통행료 1.5배. 돈이 부족하면 부동산이 자동으로 반값에 매각되고, 그래도 부족하면 파산합니다.
-
-## 실시간 멀티플레이
-
-- 서버(Node.js + Socket.IO)가 모든 규칙을 판정하는 **서버 권위 방식**이라 모든 플레이어 화면이 항상 같습니다.
-- 방 만들기 → 코드/초대 링크 공유 → 2~4명 (봇 추가 가능) → 시작
-- 새로고침하거나 연결이 끊겨도 같은 브라우저로 다시 들어오면 **자동 재접속**
-- 결정 제한시간 30초, 시간이 지나거나 연결이 끊긴 플레이어는 AI가 대신 진행
-- 채팅, 이모티콘 말풍선 지원
-
-## 구조
+## 폴더 구조
 
 ```
-server/
-  board.js   보드 32칸, 가격, 카드, 라인 정의
-  game.js    게임 규칙 엔진 (상태 머신)
-  bot.js     AI 플레이어
-  index.js   Express + Socket.IO 서버 (방, 재접속, 타이머)
-public/
-  index.html, style.css
-  js/scene.js  Three.js 3D 보드 / 말 / 주사위 / 건물 / 이펙트
-  js/main.js   소켓 통신, UI, 애니메이션 큐
-test/sim.js    규칙 시뮬레이션 테스트
+app/
+  page.js, layout.js, globals.css
+  api/rooms/route.js            방 만들기
+  api/rooms/[code]/route.js     참가·나가기·봇·시작·액션·tick·재경기
+components/
+  GameApp.jsx                   세션, Realtime 구독, 로비/대기실
+  GameView.jsx                  게임 화면, 연출 큐, 채팅·접속상태, tick 스케줄
+lib/
+  game/engine.js, board.js, bot.js, timing.js   서버·클라이언트 공용 게임 엔진
+  server/rooms.js               Supabase 쓰기 + 낙관적 잠금 (서버 전용)
+  client/                       Supabase 브라우저 클라이언트, 세션, 효과음
+  BoardScene.js                 Three.js 3D 보드
+supabase/migrations/            DB 스키마 + RLS + Realtime 설정
+test/sim.mjs                    봇 200판 규칙 검증 (`npm test`)
 ```

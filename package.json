@@ -2,10 +2,13 @@
   "name": "dice-world-tour",
   "version": "1.0.0",
   "description": "3D 실시간 멀티플레이 부루마블 장르 보드게임",
-  "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js",
-    "test": "node test/sim.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node test/sim.mjs",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset"
   },
   "repository": {
     "type": "git",
@@ -18,8 +21,16 @@
   },
   "homepage": "https://github.com/creamsoda-siwoo/minanomables#readme",
   "dependencies": {
-    "express": "^4.22.3",
-    "socket.io": "^4.8.4",
+    "@supabase/supabase-js": "^2.119.2",
+    "next": "^15.5.29",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "three": "^0.170.0"
-  }
+  },
+  "devDependencies": {
+    "supabase": "^2.122.1"
+  },
+  "type": "module",
+  "private": true
 }
