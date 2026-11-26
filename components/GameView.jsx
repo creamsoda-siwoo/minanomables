@@ -6,14 +6,30 @@ import { store } from '@/lib/client/session';
 import { sfx, setMuted } from '@/lib/client/sfx';
 import { Game } from '@/lib/game/engine';
 import { BOARD, LEVEL_NAMES, TOLL_MULT } from '@/lib/game/board';
+import { MINIGAMES, GRADES } from '@/lib/game/minigames';
+import MiniGame from './MiniGame';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmt = (v) => `${Number(v).toLocaleString('ko-KR')}만`;
 const CARD_ICONS = { angel: '👩', discount: '🏷️', escape: '🧻', bonus: '🎟️', donate: '🛍️', gostart: '🏃', goisland: '🚽', gotravel: '🌀', festival: '🪩', back3: '🕺', forcesell: '😈', typhoon: '🤪', birthday: '🎂', dripfail: '🥶' };
 const EMOTES = ['😂', '🤡', '💩', '😭', '😡', '🙏', '🐔', '😎'];
 const LEVEL_ICON = ['', '🟫', '🏠', '🏢', '🏨', '🏛️'];
-const PHASE_TEXT = { roll: '손목 스냅 준비 중', travel: '어디로 순간이동할지 고민 중', build: '건물 올릴까 말까 고민 중', takeover: '강탈할까 말까 눈치 보는 중', select: '칸 고르는 중' };
-const TILE_DESC = { start: '지나가면 월급 300만 (스쳐감). 딱 도착하면 내 땅 1단계 공짜 업그레이드', island: '휴지 없음. 3턴 갇힘. 더블이면 탈출', festival: '내 땅 하나에서 파티! 통행료 2배', travel: '다음 턴 아무 데나 순간이동', card: '아무말 카드를 뽑습니다. 결과는 책임 못 짐', tax: '부동산 가치의 10% 증발' };
+const PHASE_TEXT = { roll: '손목 스냅 준비 중', travel: '어디로 순간이동할지 고민 중', build: '건물 올릴까 말까 고민 중', takeover: '강탈할까 말까 눈치 보는 중', select: '칸 고르는 중', minigame: '미니게임 미션 수행 중 (손에 땀)' };
+const TILE_DESC = { start: '지나가면 월급 300만 (스쳐감). 딱 도착하면 내 땅 1단계 공짜 업그레이드', island: '휴지 없음. 3턴 갇힘. 더블이면 탈출', festival: '내 땅 하나에서 파티! 통행료 2배', travel: '다음 턴 아무 데나 순간이동', card: '아무말 카드를 뽑습니다. 결과는 책임 못 짐', tax: '부동산 가치의 10% 증발', minigame: '미니게임 미션! 잘하면 상금, 못하면 벌금' };
+
+// 캐릭터 말풍선 대사
+const LINES = {
+  pay: ['내 돈...', '통장 살려', 'ㅠㅠㅠ', '이건 사기야', '엄마...', '텅장 각'],
+  earn: ['개꿀 ㅋ', '감사합니다 고객님^^', '돈 냄새~', '부자 되는 중', '오예'],
+  double: ['더블 가즈아', '손목 스냅 미쳤다', '주사위 장인 등판'],
+  card: ['뭐야 이거', '아무말이네 진짜', '헐'],
+  stolen: ['내 땅!!!', '경찰 불러', '어이없음', '복수한다'],
+  steal: ['ㅋㅋㅋ 내꺼', '이제 내 땅임', '미안 (안 미안)'],
+  broke: ['인생...', '파산 실화?', '다음 생에...'],
+  win: ['인간 승리!', '나 천재인 듯', '박수 쳐'],
+  fail: ['킹받네', '손가락이 미끄러짐', '다시 해 다시'],
+};
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // DB 행 → 화면용 상태
 function toView(row) {
@@ -45,6 +61,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   const [muted, setMutedState] = useState(false);
   const [panelOpen, setPanelOpen] = useState(null);
   const [chatText, setChatText] = useState('');
+  const [news, setNews] = useState(null);
 
   useEffect(() => { const m = store.get('dwt-muted') === '1'; setMutedState(m); setMuted(m); }, []);
 
@@ -58,6 +75,10 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
     setTimeout(() => d.remove(), life);
   }, []);
   const banner = useCallback((text) => fx('banner', text, { x: window.innerWidth / 2, y: window.innerHeight * 0.3 }), [fx]);
+  const say = useCallback((pid, lines) => {
+    const p = sceneRef.current?.pawnScreenPos(pid);
+    if (p) fx('bubble text say', pick(lines), { x: p.x, y: p.y - 40 }, 2000);
+  }, [fx]);
 
   // ---------- 3D 씬 ----------
   useEffect(() => {
@@ -81,7 +102,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         setStatus(`${pname(st, e.pid)}님이 주사위를 굴립니다...`);
         await scene.rollDice(e.d[0], e.d[1]);
         fx('float big', `🎲 ${e.d[0] + e.d[1]}${e.d[0] === e.d[1] ? ' 더블!' : ''}`, { x: window.innerWidth / 2, y: window.innerHeight * 0.4 });
-        if (e.d[0] === e.d[1]) banner('더블! 개꿀');
+        if (e.d[0] === e.d[1]) { banner('더블! 개꿀'); say(e.pid, LINES.double); }
         break;
       case 'move': {
         setStatus(`${pname(st, e.pid)}님 이동 중...`);
@@ -96,17 +117,36 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         fx(`float ${e.delta > 0 ? 'plus' : 'minus'}`, `${e.delta > 0 ? '+' : ''}${fmt(e.delta)}`, scene.pawnScreenPos(e.pid));
         if (e.delta > 0) sfx.coin();
         break;
-      case 'toll': sfx.fart(); await sleep(300); break;
+      case 'toll': sfx.fart(); say(e.pid, LINES.pay); setTimeout(() => say(e.to, LINES.earn), 500); await sleep(300); break;
       case 'card':
-        setCard(e.card); sfx.fanfare();
+        setCard(e.card); sfx.fanfare(); say(e.pid, LINES.card);
         await sleep(1600);
         setCard(null);
         break;
       case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) banner('랜드마크 플렉스!'); await sleep(300); break;
-      case 'takeover': banner('강탈 ㅋㅋ'); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(400); break;
+      case 'takeover': banner('강탈 ㅋㅋ'); say(e.from, LINES.stolen); setTimeout(() => say(e.pid, LINES.steal), 600); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(400); break;
       case 'festival': banner('파티각!'); scene.updateTiles(st.tiles, st.players); sfx.fanfare(); break;
       case 'sold': scene.updateTiles(st.tiles, st.players); break;
-      case 'bankrupt': banner(`${pname(st, e.pid)} 텅장 ㅠㅠ`); sfx.pay(); await sleep(600); break;
+      case 'bankrupt': banner(`${pname(st, e.pid)} 텅장 ㅠㅠ`); say(e.pid, LINES.broke); sfx.pay(); await sleep(600); break;
+      case 'minigame':
+        sfx.fanfare();
+        banner(`${MINIGAMES[e.game].emoji} 돌발 미션!`);
+        setStatus(`${pname(st, e.pid)}님 [${MINIGAMES[e.game].name}] 도전!`);
+        await sleep(1100);
+        break;
+      case 'minigameResult': {
+        const gr = GRADES[e.grade];
+        banner(`${e.grade}등급 · ${gr.title}`);
+        if (e.reward > 0) { sfx.fanfare(); say(e.pid, LINES.win); } else { sfx.fart(); say(e.pid, LINES.fail); }
+        await sleep(1700);
+        break;
+      }
+      case 'news':
+        sfx.turn();
+        setNews(e.text);
+        setTimeout(() => setNews(null), 3200);
+        await sleep(2400);
+        break;
       case 'gameover': {
         const w = st.players.find((p) => p.id === e.winner);
         sfx.fanfare();
@@ -114,7 +154,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         break;
       }
     }
-  }, [banner, fx]);
+  }, [banner, fx, say]);
 
   const pump = useCallback(async () => {
     if (processing.current || !sceneRef.current) return;
@@ -226,6 +266,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
+    scene.paused = !!(mine && view.phase === 'minigame');
     if (mine && view.phase === 'travel') scene.highlight(BOARD.map((b, i) => i).filter((i) => i !== 24));
     else if (mine && view.phase === 'select') scene.highlight(view.pending.tiles);
     else scene.highlight(null);
@@ -282,6 +323,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
           {!view ? '불러오는 중...' : locked ? status
             : view.phase === 'gameover' ? '게임 종료'
             : mine ? <MyTurnText view={view} meP={meP} />
+            : view.phase === 'minigame' ? <>{MINIGAMES[view.pending.game].emoji} {cur.name}님 [{MINIGAMES[view.pending.game].name}] 도전 중! <span className="sub">과연 결과는...?</span></>
             : <><span style={{ color: cur.color }}>●</span> {cur.name}님의 차례 <span className="sub">{PHASE_TEXT[view.phase]}...</span></>}
         </div>
         <TimerBar view={view} />
@@ -307,6 +349,8 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
 
       {mine && view.phase === 'build' && <BuildModal view={view} act={act} acting={acting} />}
       {mine && view.phase === 'takeover' && <TakeoverModal view={view} act={act} acting={acting} />}
+      {mine && view.phase === 'minigame' && <MiniGame key={view.pending.seed} game={view.pending.game} seed={view.pending.seed} onDone={(result) => act({ type: 'minigame', result })} />}
+      {news && <div className="news"><span className="news-tag">속보</span><span className="news-text">{news}</span></div>}
       {view && !locked && view.phase === 'gameover' && <GameOverModal view={view} me={me} api={api} exit={exit} />}
 
       {card && (
