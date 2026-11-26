@@ -6,8 +6,8 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
   try {
-    const { token, name } = await req.json();
-    const room = await createRoom(token, name);
+    const { token, name, char, settings } = await req.json();
+    const room = await createRoom(token, name, { char, settings });
     return NextResponse.json({ ok: true, room });
   } catch (e) {
     return fail(e);

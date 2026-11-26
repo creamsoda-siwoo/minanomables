@@ -18,7 +18,10 @@ button { font-family: inherit; }
 /* 로비 */
 #lobby, #waiting {
   align-items: center; justify-content: center; padding: 16px;
-  background: radial-gradient(circle at 20% 10%, #5ec8ff 0, #2b6fd6 40%, #0f2240 100%);
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255,255,255,.55) 0 60px, transparent 61px),
+    radial-gradient(circle at 85% 80%, rgba(255,255,255,.4) 0 90px, transparent 91px),
+    linear-gradient(160deg, #8ec5ff 0%, #c8b6ff 45%, #ffb3d1 100%);
   overflow-y: auto;
 }
 .lobby-card { width: min(460px, 100%); background: var(--card); border-radius: 24px; padding: 28px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.35); max-height: calc(100vh - 32px); overflow-y: auto; }
@@ -158,3 +161,53 @@ h2 { margin-top: 0; }
 .setup-error { max-width: 520px; margin: 40px auto; background: #fff; border-radius: 16px; padding: 20px; line-height: 1.6; }
 .setup-error code { background: #f1f3f8; padding: 2px 6px; border-radius: 6px; }
 .timer.hidden-bar { visibility: hidden; }
+
+/* ---------- 귀여운 로비 ---------- */
+.lobby2 { align-items: flex-start !important; }
+.lobby-grid { display: grid; grid-template-columns: minmax(300px, 1.05fr) minmax(300px, 1fr) minmax(260px, .8fr); gap: 16px; width: min(1280px, 100%); margin: auto; }
+.lobby-grid.wait { grid-template-columns: minmax(320px, 1.3fr) minmax(300px, 1fr); width: min(1100px, 100%); }
+.lobby-grid .lobby-card { width: 100%; max-height: none; border: 4px solid #fff; box-shadow: 0 10px 0 rgba(90, 60, 140, .18), 0 20px 50px rgba(60, 30, 110, .25); border-radius: 28px; }
+.lobby-grid .logo { font-size: 36px; margin-bottom: 8px; }
+.stage { height: 230px; border-radius: 22px; background: linear-gradient(180deg, #e9f5ff, #fff0f6); overflow: hidden; margin-bottom: 10px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.05); }
+.stage.wide { height: 260px; }
+.stage canvas { display: block; }
+.char-caption { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.char-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.char-btn { border: 3px solid #eef0f7; background: #fafbff; border-radius: 16px; padding: 6px 2px; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .12s; }
+.char-btn .emo { font-size: 26px; }
+.char-btn:hover { transform: translateY(-2px); }
+.char-btn.on { border-color: #ff7aa8; background: #fff0f6; transform: translateY(-3px) scale(1.04); box-shadow: 0 4px 0 #ffc2d6; }
+.online-badge { display: inline-flex; align-items: center; gap: 6px; background: #effbf1; color: #2e7d32; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 20px; margin-bottom: 12px; }
+.dot-live { width: 9px; height: 9px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.6); animation: live 1.6s infinite; }
+@keyframes live { 70% { box-shadow: 0 0 0 8px rgba(46,204,113,0); } 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
+h3 .count { font-size: 12px; background: #f1ecff; color: #7e57c2; padding: 2px 8px; border-radius: 10px; margin-left: 4px; font-weight: 700; }
+.room-info { display: flex; flex-direction: column; min-width: 0; }
+.room-info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-info .sub { font-size: 12px; color: var(--muted); }
+.room-list li { border-radius: 16px; }
+.room-list.dim li { opacity: .7; }
+.chatcard { display: flex; flex-direction: column; }
+.chatcard h3 { margin-top: 0; }
+.online-list { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; max-height: 70px; overflow: hidden; }
+.chip-user { font-size: 12px; background: #f5f7fb; padding: 3px 8px; border-radius: 12px; }
+.lchat { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 220px; }
+.lchat-log { flex: 1; min-height: 160px; max-height: 360px; overflow-y: auto; background: #f7f8fc; border-radius: 16px; padding: 10px; font-size: 13px; line-height: 1.6; }
+.seg { display: flex; background: #f1f3f9; border-radius: 14px; padding: 4px; gap: 4px; margin: 6px 0 10px; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 9px 4px; border-radius: 10px; font-family: inherit; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 13px; }
+.seg button.on { background: #fff; color: var(--ink); box-shadow: 0 3px 0 #e2e5ef; }
+.seg button:disabled { cursor: default; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin: 6px 0 12px; cursor: pointer; }
+.toggle input { width: 18px; height: 18px; margin: 0; }
+.tag.ok { background: #e8f8ec; color: #2e7d32; }
+.tag.warn { background: #fff3e0; color: #e65100; }
+.btn { border-radius: 16px; box-shadow: 0 4px 0 rgba(0,0,0,.08); }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.btn.primary { box-shadow: 0 5px 0 #d63a63, 0 10px 20px rgba(255,77,109,.3); }
+.btn.blue { box-shadow: 0 5px 0 #2a6fd1; }
+.pcard { border-radius: 20px; border: 3px solid #fff; border-left: 8px solid var(--c); }
+.action-panel { border-radius: 26px; border: 4px solid #fff; box-shadow: 0 8px 0 rgba(90,60,140,.18), 0 16px 40px rgba(0,0,0,.25); }
+.modal-card { border-radius: 26px; border: 4px solid #fff; box-shadow: 0 10px 0 rgba(90,60,140,.2), 0 20px 60px rgba(0,0,0,.35); }
+@media (max-width: 1100px) {
+  .lobby-grid, .lobby-grid.wait { grid-template-columns: 1fr; width: min(560px, 100%); }
+  .stage { height: 200px; }
+}
