@@ -5,6 +5,7 @@ import { supabase } from '@/lib/client/supabase';
 import { store } from '@/lib/client/session';
 import { sfx, setMuted } from '@/lib/client/sfx';
 import { Game } from '@/lib/game/engine';
+import { botAction } from '@/lib/game/bot';
 import { BOARD, LEVEL_NAMES, TOLL_MULT } from '@/lib/game/board';
 import { MINIGAMES, GRADES } from '@/lib/game/minigames';
 import MiniGame from './MiniGame';
@@ -62,8 +63,16 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   const [panelOpen, setPanelOpen] = useState(null);
   const [chatText, setChatText] = useState('');
   const [news, setNews] = useState(null);
+  const [lowfx, setLowfx] = useState(false);
+  const [autoMode, setAutoMode] = useState('off'); // off | roll | full
+  const gameRef = useRef(null);
+  const autoDone = useRef(null);
 
-  useEffect(() => { const m = store.get('dwt-muted') === '1'; setMutedState(m); setMuted(m); }, []);
+  useEffect(() => {
+    const m = store.get('dwt-muted') === '1'; setMutedState(m); setMuted(m);
+    const a = store.get('dwt-auto'); if (a === 'roll' || a === 'full') setAutoMode(a);
+    setLowfx(store.get('dwt-lowfx') === '1');
+  }, []);
 
   // ---------- 화면 효과 ----------
   const fx = useCallback((cls, text, pos, life = 1700) => {
@@ -85,7 +94,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
     let disposed = false;
     import('@/lib/BoardScene').then(({ BoardScene }) => {
       if (disposed) return;
-      sceneRef.current = new BoardScene(wrapRef.current, BOARD);
+      sceneRef.current = new BoardScene(wrapRef.current, BOARD, { low: store.get('dwt-lowfx') === '1' });
       setSceneReady(true);
     });
     return () => { disposed = true; sceneRef.current?.dispose(); sceneRef.current = null; };
@@ -106,7 +115,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         break;
       case 'move': {
         setStatus(`${pname(st, e.pid)}님 이동 중...`);
-        const tick = setInterval(sfx.step, 210);
+        const tick = setInterval(sfx.step, 145);
         await scene.movePawn(e.pid, e.path);
         clearInterval(tick);
         break;
@@ -117,35 +126,35 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         fx(`float ${e.delta > 0 ? 'plus' : 'minus'}`, `${e.delta > 0 ? '+' : ''}${fmt(e.delta)}`, scene.pawnScreenPos(e.pid));
         if (e.delta > 0) sfx.coin();
         break;
-      case 'toll': sfx.fart(); say(e.pid, LINES.pay); setTimeout(() => say(e.to, LINES.earn), 500); await sleep(300); break;
+      case 'toll': sfx.fart(); say(e.pid, LINES.pay); setTimeout(() => say(e.to, LINES.earn), 400); await sleep(180); break;
       case 'card':
         setCard(e.card); sfx.fanfare(); say(e.pid, LINES.card);
-        await sleep(1600);
+        await sleep(1100);
         setCard(null);
         break;
-      case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) banner('랜드마크 플렉스!'); await sleep(300); break;
-      case 'takeover': banner('강탈 ㅋㅋ'); say(e.from, LINES.stolen); setTimeout(() => say(e.pid, LINES.steal), 600); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(400); break;
+      case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) banner('랜드마크 플렉스!'); await sleep(180); break;
+      case 'takeover': banner('강탈 ㅋㅋ'); say(e.from, LINES.stolen); setTimeout(() => say(e.pid, LINES.steal), 600); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(240); break;
       case 'festival': banner('파티각!'); scene.updateTiles(st.tiles, st.players); sfx.fanfare(); break;
       case 'sold': scene.updateTiles(st.tiles, st.players); break;
-      case 'bankrupt': banner(`${pname(st, e.pid)} 텅장 ㅠㅠ`); say(e.pid, LINES.broke); sfx.pay(); await sleep(600); break;
+      case 'bankrupt': banner(`${pname(st, e.pid)} 텅장 ㅠㅠ`); say(e.pid, LINES.broke); sfx.pay(); await sleep(400); break;
       case 'minigame':
         sfx.fanfare();
         banner(`${MINIGAMES[e.game].emoji} 돌발 미션!`);
         setStatus(`${pname(st, e.pid)}님 [${MINIGAMES[e.game].name}] 도전!`);
-        await sleep(1100);
+        await sleep(800);
         break;
       case 'minigameResult': {
         const gr = GRADES[e.grade];
         banner(`${e.grade}등급 · ${gr.title}`);
         if (e.reward > 0) { sfx.fanfare(); say(e.pid, LINES.win); } else { sfx.fart(); say(e.pid, LINES.fail); }
-        await sleep(1700);
+        await sleep(1250);
         break;
       }
       case 'news':
         sfx.turn();
         setNews(e.text);
         setTimeout(() => setNews(null), 3200);
-        await sleep(2400);
+        await sleep(1850);
         break;
       case 'gameover': {
         const w = st.players.find((p) => p.id === e.winner);
@@ -176,6 +185,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         }
         lastVersion.current = row.version;
         viewRef.current = st;
+        gameRef.current = row.game;
         scene.updateTiles(st.tiles, st.players);
         scene.syncPlayers(st.players, st.current);
         setLog(st.log);
@@ -262,15 +272,37 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
 
   const mine = view && !locked && view.current === me && view.phase !== 'gameover';
 
+  // ---------- 자동 모드 ----------
+  // roll: 내 차례 주사위만 자동 / full: 모든 결정을 AI(봇 로직)가 대신
+  const changeAuto = (m) => { setAutoMode(m); store.set('dwt-auto', m); };
+  useEffect(() => {
+    if (!mine || acting || autoMode === 'off') return;
+    if (autoDone.current === view.version) return; // 같은 상태에서 두 번 보내지 않기
+    const meP = view.players.find((p) => p.id === me);
+    let action = null;
+    if (autoMode === 'full') {
+      try {
+        const g = Game.fromJSON(gameRef.current);
+        action = botAction(g, g.player(me));
+      } catch { action = null; }
+    } else if (view.phase === 'roll' && !(meP && meP.island > 0 && meP.cards.includes('escape'))) {
+      action = { type: 'roll', parity };
+    }
+    if (!action) return;
+    const t = setTimeout(() => { autoDone.current = view.version; act(action); }, autoMode === 'full' ? 450 : 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine, view, autoMode, acting]);
+
   // 칸 하이라이트
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
-    scene.paused = !!(mine && view.phase === 'minigame');
+    scene.paused = !!(mine && autoMode !== 'full' && view.phase === 'minigame');
     if (mine && view.phase === 'travel') scene.highlight(BOARD.map((b, i) => i).filter((i) => i !== 24));
     else if (mine && view.phase === 'select') scene.highlight(view.pending.tiles);
     else scene.highlight(null);
-  }, [mine, view]);
+  }, [mine, view, autoMode]);
 
   // 칸 클릭 / 호버
   const handlers = useRef({});
@@ -313,6 +345,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
       <div id="topbar">
         {view && <span id="roundInfo">라운드 {Math.min(view.round, view.maxRounds)} / {view.maxRounds}</span>}
         <button className="btn small ghost" title="소리" onClick={toggleMute}>{muted ? '🔇' : '🔊'}</button>
+        <button className="btn small ghost" title="저사양 모드 (새로고침 후 적용)" onClick={() => { const on = store.get('dwt-lowfx') !== '1'; store.set('dwt-lowfx', on ? '1' : '0'); window.location.reload(); }}>{lowfx ? '🐢' : '⚡'}</button>
         <button className="btn small ghost" title="카메라 초기화" onClick={() => sceneRef.current?.resetCamera()}>🎥</button>
         <button className="btn small ghost" title="기록/채팅" onClick={() => setPanelOpen((o) => !(o ?? (window.innerWidth > 820)))}>💬</button>
         <button className="btn small ghost" title="나가기" onClick={exit}>🚪</button>
@@ -327,6 +360,11 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
             : <><span style={{ color: cur.color }}>●</span> {cur.name}님의 차례 <span className="sub">{PHASE_TEXT[view.phase]}...</span></>}
         </div>
         <TimerBar view={view} />
+        <div className="auto-seg">
+          {[['off', '✋ 수동'], ['roll', '🎲 자동 굴림'], ['full', '🤖 풀오토']].map(([v, l]) => (
+            <button key={v} className={autoMode === v ? 'on' : ''} onClick={() => changeAuto(v)}>{l}</button>
+          ))}
+        </div>
         <div className="actions">
           {view && !locked && meP && !meP.alive && view.phase !== 'gameover' && <span className="hint">파산했습니다. 관전 중...</span>}
           {mine && <Actions view={view} meP={meP} act={act} acting={acting} parity={parity} setParity={setParity} />}
@@ -347,9 +385,9 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         </form>
       </div>
 
-      {mine && view.phase === 'build' && <BuildModal view={view} act={act} acting={acting} />}
-      {mine && view.phase === 'takeover' && <TakeoverModal view={view} act={act} acting={acting} />}
-      {mine && view.phase === 'minigame' && <MiniGame key={view.pending.seed} game={view.pending.game} seed={view.pending.seed} onDone={(result) => act({ type: 'minigame', result })} />}
+      {mine && autoMode !== 'full' && view.phase === 'build' && <BuildModal view={view} act={act} acting={acting} />}
+      {mine && autoMode !== 'full' && view.phase === 'takeover' && <TakeoverModal view={view} act={act} acting={acting} />}
+      {mine && autoMode !== 'full' && view.phase === 'minigame' && <MiniGame key={view.pending.seed} game={view.pending.game} seed={view.pending.seed} onDone={(result) => act({ type: 'minigame', result })} />}
       {news && <div className="news"><span className="news-tag">속보</span><span className="news-text">{news}</span></div>}
       {view && !locked && view.phase === 'gameover' && <GameOverModal view={view} me={me} api={api} exit={exit} />}
 
@@ -407,7 +445,7 @@ function TimerBar({ view }) {
       if (!view || !view.deadline || view.phase === 'gameover') { el.style.transform = 'scaleX(0)'; return; }
       const offset = Date.parse(view.updatedAt) - view.recvAt;
       const left = Date.parse(view.deadline) - (Date.now() + offset);
-      el.style.transform = `scaleX(${Math.max(0, Math.min(1, left / 30000))})`;
+      el.style.transform = `scaleX(${Math.max(0, Math.min(1, left / 20000))})`;
     }, 200);
     return () => clearInterval(iv);
   }, [view]);

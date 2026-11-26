@@ -256,3 +256,44 @@ h3 .count { font-size: 12px; background: #f1ecff; color: #7e57c2; padding: 2px 8
 .bubble.text.say { font-weight: 900; font-size: 14px; border: 3px solid #2a2530; border-radius: 16px; padding: 6px 12px; animation: sayPop 2s ease-out forwards; }
 .bubble.text.say::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -6px; border: 6px solid transparent; border-top-color: #2a2530; }
 @keyframes sayPop { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.5); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 20% { transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -14px); } }
+
+/* ---------- 자동 모드 스위치 ---------- */
+.auto-seg { display: flex; gap: 4px; background: #f1f3f9; border-radius: 12px; padding: 3px; margin-bottom: 8px; }
+.auto-seg button { flex: 1; border: 0; background: transparent; padding: 6px 4px; border-radius: 9px; font-family: inherit; font-weight: 700; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.auto-seg button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 0 #e2e5ef; }
+
+/* ---------- 핸드폰 최적화 ---------- */
+button, .char-btn, .mg-pig, .mg-door, .mg-pot { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 820px) {
+  #lobby, #waiting { padding: 10px; }
+  .lobby-grid { gap: 10px; }
+  .lobby-grid .lobby-card { padding: 16px 14px; border-radius: 22px; }
+  .lobby-grid .logo { font-size: 27px; margin-bottom: 4px; }
+  .lobby-grid .logo small { font-size: 11px; margin-top: 2px; }
+  .stage { height: 150px; margin-bottom: 6px; }
+  .stage.wide { height: 190px; }
+  .char-caption { font-size: 12px; margin-bottom: 6px; }
+  .char-grid { gap: 4px; margin-bottom: 8px; }
+  .char-btn { padding: 3px 0; font-size: 11px; border-radius: 12px; border-width: 2px; }
+  .char-btn .emo { font-size: 21px; }
+  .field { margin-bottom: 6px; }
+  .field input { padding: 10px 12px; }
+  .lchat { min-height: 180px; }
+  .lchat-log { max-height: 220px; }
+  /* 게임 화면: 플레이어 카드를 한 줄로 작게 */
+  .players { gap: 4px; }
+  .pcard { width: calc(50% - 2px); padding: 4px 8px 4px 10px; border-radius: 14px; border-width: 2px; border-left-width: 6px; }
+  .pcard .name { font-size: 12px; }
+  .pcard .cash { font-size: 14px; }
+  .pcard .sub { display: none; }
+  .pcard .badges { font-size: 11px; top: 4px; right: 6px; }
+  .action-panel { padding: 8px 10px; border-radius: 20px; border-width: 3px; }
+  .turn-text { font-size: 14px; margin-bottom: 4px; }
+  .auto-seg button { font-size: 11px; padding: 6px 2px; }
+  .roll-btn { font-size: 17px; padding: 12px 18px; }
+  .mg-card { padding: 16px; }
+  .mg-pig { font-size: 100px; }
+  .mg-pot { height: 180px; }
+  .mg-door { height: 180px; }
+  .news { top: 96px; font-size: 13px; }
+}
