@@ -7,7 +7,8 @@ import { sfx, setMuted } from '@/lib/client/sfx';
 import { Game } from '@/lib/game/engine';
 import { botAction } from '@/lib/game/bot';
 import { BOARD, LEVEL_NAMES, TOLL_MULT } from '@/lib/game/board';
-import { MINIGAMES, GRADES } from '@/lib/game/minigames';
+import { MINIGAMES, GRADES, botResult } from '@/lib/game/minigames';
+import { charOf } from '@/lib/game/characters';
 import MiniGame from './MiniGame';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,6 +65,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   const [chatText, setChatText] = useState('');
   const [news, setNews] = useState(null);
   const [lowfx, setLowfx] = useState(false);
+  const [partyRank, setPartyRank] = useState(null);
   const [autoMode, setAutoMode] = useState('off'); // off | roll | full
   const gameRef = useRef(null);
   const autoDone = useRef(null);
@@ -150,6 +152,26 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         await sleep(1250);
         break;
       }
+      case 'party':
+        sfx.fanfare();
+        banner('🎉 다같이 미션!');
+        setStatus(`다같이 [${MINIGAMES[e.game].name}] 대결!`);
+        await sleep(900);
+        break;
+      case 'partyResult':
+        sfx.fanfare();
+        setPartyRank({ game: e.game, ranking: e.ranking, players: st.players });
+        e.ranking.forEach((r, k) => setTimeout(() => say(r.pid, k === 0 ? LINES.win : k === e.ranking.length - 1 ? LINES.fail : ['나쁘지 않아', 'ㅇㅋ']), 300 + k * 250));
+        setTimeout(() => setPartyRank(null), 3200);
+        await sleep(2800);
+        break;
+      case 'jackpot':
+        sfx.fanfare(); setTimeout(sfx.coin, 300); setTimeout(sfx.coin, 600);
+        banner(`💰 잭팟 ${fmt(e.amount)}!!!`);
+        say(e.pid, ['부자다!!!', '이게 다 내꺼?', '잭팟 실화?']);
+        sceneRef.current?.celebrate('#ffd54f');
+        await sleep(1300);
+        break;
       case 'news':
         sfx.turn();
         setNews(e.text);
@@ -182,6 +204,11 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         if (!fast && row.events?.length) {
           setLocked(true);
           for (const e of row.events) await playEvent(e, st);
+        } else if (prev && row.events?.length && !document.hidden) {
+          // 중간 상태를 건너뛰어도 결과 화면(순위·속보·잭팟·게임 종료)은 꼭 보여주기
+          const MUST = new Set(['partyResult', 'news', 'jackpot', 'gameover', 'minigameResult']);
+          const must = row.events.filter((e) => MUST.has(e.type));
+          if (must.length) { setLocked(true); for (const e of must) await playEvent(e, st); }
         }
         lastVersion.current = row.version;
         viewRef.current = st;
@@ -192,6 +219,14 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         setView(st);
         setLocked(false);
         if (prev && prev.current !== st.current && st.current === me && st.phase !== 'gameover') { sfx.turn(); banner('내 차례 ㄱㄱ'); }
+        // 1위가 바뀌면 역전 알림
+        const leader = (v) => [...v.players].filter((x) => x.alive).sort((a, b) => b.assets - a.assets)[0];
+        if (prev && st.phase !== 'gameover') {
+          const a0 = leader(prev), a1 = leader(st);
+          if (a0 && a1 && a0.id !== a1.id && a1.assets > a0.assets * 1.02 && st.round > 1) {
+            setTimeout(() => { banner(`👑 ${a1.name} 1위 등극!`); say(a1.id, ['역전 ㅋㅋ', '1등 맛 좋네', '비켜 비켜']); }, 300);
+          }
+        }
       }
     } finally { processing.current = false; }
   }, [playEvent, me, banner]);
@@ -212,7 +247,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
     const cur = g.players[g.turn];
     const rp = room.players.find((p) => p.id === cur.id);
     const isBot = !rp || rp.isBot;
-    const due = Date.parse((isBot ? room.bot_at : room.deadline) || '');
+    const due = Date.parse(((g.phase !== 'party' && isBot) ? room.bot_at : room.deadline) || '');
     if (!due) return;
     const offset = Date.parse(room.updated_at) - room._recvAt; // 서버시각 - 내시각 (대략)
     const amHost = room.host === me;
@@ -272,6 +307,18 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
 
   const mine = view && !locked && view.current === me && view.phase !== 'gameover';
 
+  // ---------- 다같이 미션 ----------
+  const meAlive = view && view.players.find((p) => p.id === me)?.alive;
+  const partyTodo = !!(view && !locked && view.phase === 'party' && meAlive && !view.pending.results[me]);
+  const partySent = useRef(null);
+  useEffect(() => {
+    if (!partyTodo || autoMode !== 'full' || partySent.current === view.pending.seed) return;
+    partySent.current = view.pending.seed;
+    const t = setTimeout(() => act({ type: 'partyResult', result: botResult(view.pending.game, view.pending.seed) }), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partyTodo, autoMode]);
+
   // ---------- 자동 모드 ----------
   // roll: 내 차례 주사위만 자동 / full: 모든 결정을 AI(봇 로직)가 대신
   const changeAuto = (m) => { setAutoMode(m); store.set('dwt-auto', m); };
@@ -298,11 +345,11 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
-    scene.paused = !!(mine && autoMode !== 'full' && view.phase === 'minigame');
+    scene.paused = !!(autoMode !== 'full' && ((mine && view.phase === 'minigame') || partyTodo));
     if (mine && view.phase === 'travel') scene.highlight(BOARD.map((b, i) => i).filter((i) => i !== 24));
     else if (mine && view.phase === 'select') scene.highlight(view.pending.tiles);
     else scene.highlight(null);
-  }, [mine, view, autoMode]);
+  }, [mine, view, autoMode, partyTodo]);
 
   // 칸 클릭 / 호버
   const handlers = useRef({});
@@ -344,6 +391,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
       {view && <Players view={view} me={me} online={online} />}
       <div id="topbar">
         {view && <span id="roundInfo">라운드 {Math.min(view.round, view.maxRounds)} / {view.maxRounds}</span>}
+        {view && <span className="jackpot" title="벌금·세금이 쌓이는 잭팟! 파티각 칸에 도착하면 가져가요">💰 {fmt(view.jackpot || 0)}</span>}
         <button className="btn small ghost" title="소리" onClick={toggleMute}>{muted ? '🔇' : '🔊'}</button>
         <button className="btn small ghost" title="저사양 모드 (새로고침 후 적용)" onClick={() => { const on = store.get('dwt-lowfx') !== '1'; store.set('dwt-lowfx', on ? '1' : '0'); window.location.reload(); }}>{lowfx ? '🐢' : '⚡'}</button>
         <button className="btn small ghost" title="카메라 초기화" onClick={() => sceneRef.current?.resetCamera()}>🎥</button>
@@ -356,6 +404,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
           {!view ? '불러오는 중...' : locked ? status
             : view.phase === 'gameover' ? '게임 종료'
             : mine ? <MyTurnText view={view} meP={meP} />
+            : view.phase === 'party' ? <>🎉 다같이 미션 대결 중! <span className="sub">1등 +200만 · 꼴찌 벌금</span></>
             : view.phase === 'minigame' ? <>{MINIGAMES[view.pending.game].emoji} {cur.name}님 [{MINIGAMES[view.pending.game].name}] 도전 중! <span className="sub">과연 결과는...?</span></>
             : <><span style={{ color: cur.color }}>●</span> {cur.name}님의 차례 <span className="sub">{PHASE_TEXT[view.phase]}...</span></>}
         </div>
@@ -388,6 +437,19 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
       {mine && autoMode !== 'full' && view.phase === 'build' && <BuildModal view={view} act={act} acting={acting} />}
       {mine && autoMode !== 'full' && view.phase === 'takeover' && <TakeoverModal view={view} act={act} acting={acting} />}
       {mine && autoMode !== 'full' && view.phase === 'minigame' && <MiniGame key={view.pending.seed} game={view.pending.game} seed={view.pending.seed} onDone={(result) => act({ type: 'minigame', result })} />}
+      {partyTodo && autoMode !== 'full' && <MiniGame key={'p' + view.pending.seed} party game={view.pending.game} seed={view.pending.seed} onDone={(result) => act({ type: 'partyResult', result })} />}
+      {view && !locked && view.phase === 'party' && !partyTodo && (
+        <div className="party-wait">🎉 다같이 미션 진행 중... {Object.keys(view.pending.results).length}/{view.players.filter((p) => p.alive).length}명 제출<br /><small>{view.players.filter((p) => p.alive && !view.pending.results[p.id]).map((p) => p.name).join(', ')}님 기다리는 중</small></div>
+      )}
+      {partyRank && (
+        <div className="party-rank">
+          <h4>🏁 {MINIGAMES[partyRank.game].name} 결과</h4>
+          {partyRank.ranking.map((r, k) => {
+            const p = partyRank.players.find((x) => x.id === r.pid) || {};
+            return <div key={r.pid} className={`pr-row ${k === 0 ? 'win' : ''}`}><span>{['🥇', '🥈', '🥉', '🫠'][k] || '🫠'} {charOf(p.char).emoji} {p.name}</span><span>{r.grade}{r.prize ? ` · ${r.prize > 0 ? '+' : ''}${fmt(r.prize)}` : ''}</span></div>;
+          })}
+        </div>
+      )}
       {news && <div className="news"><span className="news-tag">속보</span><span className="news-text">{news}</span></div>}
       {view && !locked && view.phase === 'gameover' && <GameOverModal view={view} me={me} api={api} exit={exit} />}
 
@@ -413,9 +475,9 @@ function Players({ view, me, online }) {
         const offline = !p.isBot && !online[p.id];
         const owned = view.tiles.filter((t) => t.owner === p.id).length;
         return (
-          <div key={p.id} className={`pcard ${p.id === view.current && view.phase !== 'gameover' ? 'current' : ''} ${p.alive ? '' : 'dead'}`} style={{ '--c': p.color }}>
+          <div key={p.id} title={`${charOf(p.char).name}: ${charOf(p.char).skill}`} className={`pcard ${p.id === view.current && view.phase !== 'gameover' ? 'current' : ''} ${p.alive ? '' : 'dead'}`} style={{ '--c': p.color }}>
             <div className="name">
-              {p.name}{p.id === me && <span className="me">나</span>}{p.isBot && '🤖'}
+              {charOf(p.char).emoji} {p.name}{p.id === me && <span className="me">나</span>}{p.isBot && '🤖'}
               {offline && <span className="off">연결끊김</span>}
               {rp.afk && !p.isBot && <span className="off">자리비움</span>}
             </div>

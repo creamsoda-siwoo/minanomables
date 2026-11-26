@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MINIGAMES, puzzle } from '@/lib/game/minigames';
 
 // 미니게임 미션 화면: 인트로(3,2,1) → 플레이 → 결과 제출
-export default function MiniGame({ game, seed, onDone }) {
+export default function MiniGame({ game, seed, onDone, party = false }) {
   const info = MINIGAMES[game];
   const pz = useMemo(() => puzzle(game, seed), [game, seed]);
   const [stage, setStage] = useState('intro'); // intro | count | play | sent
@@ -28,11 +28,13 @@ export default function MiniGame({ game, seed, onDone }) {
   return (
     <div className="modal mg-modal">
       <div className="modal-card mg-card">
-        <div className="mg-head"><span className="mg-emoji">{info.emoji}</span><div><small>돌발 미션!</small><h3>{info.name}</h3></div></div>
+        <div className="mg-head"><span className="mg-emoji">{info.emoji}</span><div><small>{party ? '🎉 다같이 미션! 모두 동시에 도전 중' : '돌발 미션!'}</small><h3>{info.name}</h3></div></div>
         {stage === 'intro' && (
           <>
             <p className="mg-how">{info.how}</p>
-            <div className="mg-grades"><span>S +250만</span><span>A +150만</span><span>B +60만</span><span className="f">F 벌금 -80만</span></div>
+            {party
+              ? <div className="mg-grades"><span>🥇 1등 +200만</span><span>🥈 2등 +80만</span><span className="f">꼴찌 벌금 -50만</span></div>
+              : <div className="mg-grades"><span>S +250만</span><span>A +150만</span><span>B +60만</span><span className="f">F 벌금 -80만</span></div>}
             <button className="btn primary big" onClick={() => setStage('count')}>도전! 🔥</button>
             <button className="btn ghost" onClick={() => finish({ giveUp: true })}>도망치기 (F 처리)</button>
           </>

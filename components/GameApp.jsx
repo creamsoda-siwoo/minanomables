@@ -272,7 +272,7 @@ function Lobby({ api, showToast }) {
         <div className="lobby-card profile">
           <h1 className="logo">킹받는 주사위 월드<small>KINGBAT DICE WORLD · 병맛 3D 실시간 보드게임</small></h1>
           <Stage lineup={[{ id: 'me', char, color: '#ff4d6d', name: name.trim() || info.name, me: true }]} />
-          <div className="char-caption"><b>{info.emoji} {info.name}</b> — {info.desc}</div>
+          <div className="char-caption"><b>{info.emoji} {info.name}</b> — {info.desc}<br /><span className="skill">⭐ 능력: {info.skill}</span></div>
           <CharPicker value={char} onChange={pickChar} />
           <label className="field">닉네임<input value={name} maxLength={12} onChange={(e) => setName(e.target.value)} placeholder="닉네임 (예: 주사위장인)" /></label>
         </div>
@@ -367,6 +367,8 @@ function Rules() {
         <li>🤪 아무말 카드: 엄마 카드, 건물주 갑질, 중2병 강림, 셀프 생일파티 등 / 💸 통장털림: 부동산 10% 증발</li>
         <li>🏆 승리: 전원 파산 · <b>트리플 독점</b>(색깔 세트 3개) · <b>라인 독점</b>(한 줄 전부) · <b>관광지 독점</b>(4곳) · 정해진 라운드 후 부자 1등</li>
         <li>🎯 굴리기 전에 <b>홀/짝</b>을 고르면 그 쪽이 잘 나옴 (기분 탓 아님)</li>
+        <li>🎮 돌발 미션 칸·미션 카드: 미니게임! / 🎉 4라운드마다 <b>다같이 미션</b> (1등 +200만, 꼴찌 벌금)</li>
+        <li>💰 벌금·세금은 <b>잭팟</b>에 쌓이고, <b>파티각</b> 칸에 도착하면 싹 가져감 / 🎭 캐릭터마다 <b>특수 능력</b>이 있음</li>
       </ul>
     </details>
   );
@@ -433,6 +435,7 @@ function Waiting({ room, me, api, onLeave, showToast }) {
         <div className="lobby-card">
           <h3>🎭 내 캐릭터</h3>
           <CharPicker value={mine.char} onChange={changeChar} />
+          <div className="char-caption"><span className="skill">⭐ {charOf(mine.char).name} 능력: {charOf(mine.char).skill}</span></div>
           <h3>⚙️ 방 설정 {!isHost && <span className="count">방장만 변경 가능</span>}</h3>
           <div className="seg">
             {[[10, '⚡ 10R'], [20, '🍜 20R'], [30, '🐢 30R']].map(([v, l]) => (
