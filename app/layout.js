@@ -1,8 +1,8 @@
 import './globals.css';
 
 export const metadata = {
-  title: '다이스 월드 투어',
-  description: '3D 실시간 멀티플레이 보드게임 — 도시를 사고, 건물을 짓고, 통행료로 상대를 파산시키세요!',
+  title: '킹받는 주사위 월드',
+  description: '병맛 3D 실시간 보드게임 — 방구석부터 달나라까지 사들이고, 통행료로 친구를 텅장 만드세요!',
 };
 
 export const viewport = { width: 'device-width', initialScale: 1, maximumScale: 1, userScalable: false };

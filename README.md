@@ -1,9 +1,9 @@
-# 🎲 다이스 월드 투어 (Dice World Tour)
+# 🎲 킹받는 주사위 월드 (Kingbat Dice World)
 
-세계 도시를 사고, 건물을 올리고, 통행료로 상대를 파산시키는 **3D 실시간 멀티플레이 보드게임**입니다.
+방구석부터 달나라까지 사들이고, 통행료로 친구를 텅장 만드는 **병맛 3D 실시간 멀티플레이 보드게임**입니다.
 **Next.js (App Router) + Supabase (Postgres · Realtime) + Three.js** 로 만들었고, Vercel에 배포되어 있습니다.
 
-🌐 **플레이: https://dice-world-tour-ifkoreans-projects.vercel.app**
+🌐 **플레이: https://kingbat-dice.vercel.app**
 
 ## 빠른 시작
 

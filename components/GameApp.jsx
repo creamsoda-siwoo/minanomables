@@ -169,16 +169,16 @@ function Lobby({ api, showToast }) {
   return (
     <section id="lobby" className="screen">
       <div className="lobby-card">
-        <h1 className="logo">다이스 월드 투어<small>DICE WORLD TOUR · 3D 실시간 보드게임</small></h1>
-        <label className="field">닉네임<input value={name} maxLength={12} onChange={(e) => setName(e.target.value)} placeholder="닉네임을 입력하세요" /></label>
-        <button className="btn primary big" disabled={busy} onClick={create}>🏠 새 방 만들기</button>
+        <h1 className="logo">킹받는 주사위 월드<small>KINGBAT DICE WORLD · 병맛 3D 실시간 보드게임</small></h1>
+        <label className="field">닉네임<input value={name} maxLength={12} onChange={(e) => setName(e.target.value)} placeholder="닉네임 (예: 주사위장인)" /></label>
+        <button className="btn primary big" disabled={busy} onClick={create}>🏠 방 파기</button>
         <div className="join-row">
           <input value={code} maxLength={5} placeholder="방 코드" onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && join(code)} />
           <button className="btn" disabled={busy} onClick={() => join(code)}>입장</button>
         </div>
         <h3>열려 있는 방</h3>
         <ul className="room-list">
-          {rooms.length === 0 && <li className="empty">아직 열린 방이 없어요</li>}
+          {rooms.length === 0 && <li className="empty">아직 열린 방이 없어요... 직접 파세요</li>}
           {rooms.map((r) => {
             const host = r.players.find((p) => p.id === r.host);
             return (
@@ -200,14 +200,14 @@ function Rules() {
     <details className="rules">
       <summary>📖 게임 규칙</summary>
       <ul>
-        <li>주사위 두 개를 굴려 이동합니다. <b>더블</b>이면 한 번 더! (3연속 더블은 무인도행)</li>
-        <li>도시에 도착하면 <b>땅 → 별장 → 빌딩 → 호텔</b>을 한 번에 지을 수 있어요. 호텔은 출발지를 한 바퀴 돈 뒤부터!</li>
-        <li>호텔까지 지은 도시에 다시 도착하면 <b>랜드마크</b> 건설 (인수 불가, 통행료 최고).</li>
-        <li>상대 도시에서 통행료를 내면 <b>2배 가격으로 인수</b>할 수 있습니다.</li>
-        <li>🏝️ 무인도: 3턴 갇힘 (더블·탈출비·탈출권으로 탈출) / ✈️ 세계여행: 다음 턴 원하는 칸으로 / 🎉 축제: 내 도시 통행료 2배</li>
-        <li>🃏 행운카드: 천사카드, 강제매각, 태풍 등 / 🏛️ 국세청: 부동산의 10% 세금</li>
-        <li>🏆 승리: 상대 전원 파산 · <b>트리플 독점</b>(3개 색상 세트) · <b>라인 독점</b>(한 변 전체) · <b>관광지 독점</b>(4곳) · 30라운드 후 자산 1위</li>
-        <li>🎯 굴리기 전에 <b>홀/짝</b>을 고르면 그 쪽이 나올 확률이 올라가요.</li>
+        <li>🎲 주사위 두 개 굴려서 이동. <b>더블</b>이면 한 번 더! 근데 3연속 더블은 너무 흥분해서 <b>배탈 → 화장실 감금</b></li>
+        <li>🏠 땅에 도착하면 <b>땅 → 별장 → 빌딩 → 호텔</b>을 한 방에 올릴 수 있음 (호텔은 한 바퀴 돌고 와야 함)</li>
+        <li>🏛️ 호텔까지 지은 땅에 또 오면 <b>랜드마크</b> 플렉스 (강탈 불가, 통행료 떡상)</li>
+        <li>😈 남의 땅에서 통행료 삥 뜯긴 뒤 <b>2배 가격으로 강탈</b> 가능. 우정 파괴 주의</li>
+        <li>🚽 화장실 감금: 3턴 갇힘 (더블·열쇠공·비상 휴지로 탈출) / 🌀 순간이동: 다음 턴 아무 데나 / 🪩 파티각: 내 땅 통행료 2배</li>
+        <li>🤪 아무말 카드: 엄마 카드, 건물주 갑질, 중2병 강림, 셀프 생일파티 등 / 💸 통장털림: 부동산 10% 증발</li>
+        <li>🏆 승리: 전원 파산 · <b>트리플 독점</b>(색깔 세트 3개) · <b>라인 독점</b>(한 줄 전부) · <b>관광지 독점</b>(4곳) · 30라운드 후 부자 1등</li>
+        <li>🎯 굴리기 전에 <b>홀/짝</b>을 고르면 그 쪽이 잘 나옴 (기분 탓 아님)</li>
       </ul>
     </details>
   );
@@ -242,7 +242,7 @@ function Waiting({ room, me, api, onLeave, showToast }) {
           <button className="btn" disabled={!isHost || n >= 4} onClick={() => api('addBot')}>🤖 봇 추가</button>
           <button className="btn primary" disabled={!isHost || n < 2} onClick={() => api('start')}>▶ 게임 시작</button>
         </div>
-        <p className="hint">{isHost ? (n < 2 ? '친구를 초대하거나 봇을 추가하세요 (2~4명)' : '준비되면 게임을 시작하세요!') : '방장이 게임을 시작하길 기다리는 중...'}</p>
+        <p className="hint">{isHost ? (n < 2 ? '친구를 부르거나 봇이라도 넣으세요 (2~4명)' : '준비되면 시작! 우정 파괴 주의') : '방장이 시작 버튼 누르길 기다리는 중... (방장 뭐함?)'}</p>
         <button className="btn ghost" onClick={async () => { await api('leave'); onLeave(); }}>나가기</button>
       </div>
     </section>

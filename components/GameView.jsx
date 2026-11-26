@@ -9,11 +9,11 @@ import { BOARD, LEVEL_NAMES, TOLL_MULT } from '@/lib/game/board';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmt = (v) => `${Number(v).toLocaleString('ko-KR')}만`;
-const CARD_ICONS = { angel: '😇', discount: '🏷️', escape: '🛟', bonus: '💰', donate: '💝', gostart: '🏁', goisland: '🏝️', gotravel: '✈️', festival: '🎉', back3: '↩️', forcesell: '🔨', typhoon: '🌪️' };
-const EMOTES = ['😂', '😭', '😡', '👍', '🎉', '😱', '🙏', '😎'];
+const CARD_ICONS = { angel: '👩', discount: '🏷️', escape: '🧻', bonus: '🎟️', donate: '🛍️', gostart: '🏃', goisland: '🚽', gotravel: '🌀', festival: '🪩', back3: '🕺', forcesell: '😈', typhoon: '🤪', birthday: '🎂', dripfail: '🥶' };
+const EMOTES = ['😂', '🤡', '💩', '😭', '😡', '🙏', '🐔', '😎'];
 const LEVEL_ICON = ['', '🟫', '🏠', '🏢', '🏨', '🏛️'];
-const PHASE_TEXT = { roll: '주사위를 굴릴 차례', travel: '세계여행 목적지 선택 중', build: '건설 고민 중', takeover: '인수 고민 중', select: '칸 선택 중' };
-const TILE_DESC = { start: '지나가면 월급 300만. 도착하면 내 도시 1단계 무료 건설', island: '3턴 동안 갇힘. 더블이면 탈출', festival: '내 도시 하나의 통행료 2배', travel: '다음 턴 원하는 칸으로 이동', card: '행운카드를 뽑습니다', tax: '부동산 가치의 10% 납부' };
+const PHASE_TEXT = { roll: '손목 스냅 준비 중', travel: '어디로 순간이동할지 고민 중', build: '건물 올릴까 말까 고민 중', takeover: '강탈할까 말까 눈치 보는 중', select: '칸 고르는 중' };
+const TILE_DESC = { start: '지나가면 월급 300만 (스쳐감). 딱 도착하면 내 땅 1단계 공짜 업그레이드', island: '휴지 없음. 3턴 갇힘. 더블이면 탈출', festival: '내 땅 하나에서 파티! 통행료 2배', travel: '다음 턴 아무 데나 순간이동', card: '아무말 카드를 뽑습니다. 결과는 책임 못 짐', tax: '부동산 가치의 10% 증발' };
 
 // DB 행 → 화면용 상태
 function toView(row) {
@@ -81,7 +81,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         setStatus(`${pname(st, e.pid)}님이 주사위를 굴립니다...`);
         await scene.rollDice(e.d[0], e.d[1]);
         fx('float big', `🎲 ${e.d[0] + e.d[1]}${e.d[0] === e.d[1] ? ' 더블!' : ''}`, { x: window.innerWidth / 2, y: window.innerHeight * 0.4 });
-        if (e.d[0] === e.d[1]) banner('더블!');
+        if (e.d[0] === e.d[1]) banner('더블! 개꿀');
         break;
       case 'move': {
         setStatus(`${pname(st, e.pid)}님 이동 중...`);
@@ -96,17 +96,17 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         fx(`float ${e.delta > 0 ? 'plus' : 'minus'}`, `${e.delta > 0 ? '+' : ''}${fmt(e.delta)}`, scene.pawnScreenPos(e.pid));
         if (e.delta > 0) sfx.coin();
         break;
-      case 'toll': sfx.pay(); await sleep(250); break;
+      case 'toll': sfx.fart(); await sleep(300); break;
       case 'card':
         setCard(e.card); sfx.fanfare();
         await sleep(1600);
         setCard(null);
         break;
-      case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) banner('랜드마크 건설!'); await sleep(300); break;
-      case 'takeover': banner('인수!'); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(400); break;
-      case 'festival': banner('축제 개최!'); scene.updateTiles(st.tiles, st.players); sfx.fanfare(); break;
+      case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) banner('랜드마크 플렉스!'); await sleep(300); break;
+      case 'takeover': banner('강탈 ㅋㅋ'); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(400); break;
+      case 'festival': banner('파티각!'); scene.updateTiles(st.tiles, st.players); sfx.fanfare(); break;
       case 'sold': scene.updateTiles(st.tiles, st.players); break;
-      case 'bankrupt': banner(`${pname(st, e.pid)} 파산!`); sfx.pay(); await sleep(600); break;
+      case 'bankrupt': banner(`${pname(st, e.pid)} 텅장 ㅠㅠ`); sfx.pay(); await sleep(600); break;
       case 'gameover': {
         const w = st.players.find((p) => p.id === e.winner);
         sfx.fanfare();
@@ -141,7 +141,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         setLog(st.log);
         setView(st);
         setLocked(false);
-        if (prev && prev.current !== st.current && st.current === me && st.phase !== 'gameover') { sfx.turn(); banner('내 차례!'); }
+        if (prev && prev.current !== st.current && st.current === me && st.phase !== 'gameover') { sfx.turn(); banner('내 차례 ㄱㄱ'); }
       }
     } finally { processing.current = false; }
   }, [playEvent, me, banner]);
@@ -254,7 +254,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   }, [tip]);
 
   const exit = async () => {
-    if (view && view.phase !== 'gameover' && !window.confirm('게임에서 나가면 봇이 대신 플레이합니다. 나갈까요?')) return;
+    if (view && view.phase !== 'gameover' && !window.confirm('나가면 봇이 대신 플레이합니다. 봇이 더 잘할 수도? 나갈까요?')) return;
     await api('leave');
     onExit();
   };
@@ -339,7 +339,7 @@ function Players({ view, me, online }) {
             </div>
             <div className="cash">{p.alive ? fmt(p.cash) : '파산'}</div>
             <div className="sub"><span>총자산 {fmt(p.assets)}</span><span>🏠{owned}</span><span>🔄{p.laps}바퀴</span></div>
-            <div className="badges">{p.cards.map((c) => CARD_ICONS[c]).join('')}{p.island > 0 ? ` 🏝️${p.island}` : ''}{p.travel ? ' ✈️' : ''}</div>
+            <div className="badges">{p.cards.map((c) => CARD_ICONS[c]).join('')}{p.island > 0 ? ` 🚽${p.island}` : ''}{p.travel ? ' 🌀' : ''}</div>
           </div>
         );
       })}
@@ -348,10 +348,10 @@ function Players({ view, me, online }) {
 }
 
 function MyTurnText({ view, meP }) {
-  if (view.phase === 'roll' && meP.island > 0) return <>🏝️ 무인도 (남은 {meP.island}턴) <span className="sub">더블이 나오면 탈출!</span></>;
-  if (view.phase === 'travel') return <>✈️ 세계여행! <span className="sub">보드에서 가고 싶은 칸을 클릭하세요</span></>;
+  if (view.phase === 'roll' && meP.island > 0) return <>🚽 화장실 감금 중 (남은 {meP.island}턴) <span className="sub">더블 나오면 탈출! 휴지는... 없음</span></>;
+  if (view.phase === 'travel') return <>🌀 순간이동! <span className="sub">보드에서 가고 싶은 칸을 콕 찍으세요</span></>;
   if (view.phase === 'select') return <>👆 {view.pending.prompt} <span className="sub">보드에서 반짝이는 칸을 클릭하세요</span></>;
-  return <>🎯 내 차례! <span className="sub">{PHASE_TEXT[view.phase]}</span></>;
+  return <>🎯 내 차례 ㄱㄱ <span className="sub">{PHASE_TEXT[view.phase]}</span></>;
 }
 
 function TimerBar({ view }) {
@@ -375,18 +375,18 @@ function Actions({ view, meP, act, acting, parity, setParity }) {
   if (view.phase === 'roll') {
     return (
       <>
-        {meP.island > 0 && meP.cards.includes('escape') && <button className="btn gold" disabled={acting} onClick={() => act({ type: 'escapeCard' })}>🛟 탈출권 사용</button>}
-        {meP.island > 0 && <button className="btn" disabled={acting || meP.cash < 100} onClick={() => act({ type: 'escape' })}>💸 {fmt(100)} 내고 탈출</button>}
+        {meP.island > 0 && meP.cards.includes('escape') && <button className="btn gold" disabled={acting} onClick={() => act({ type: 'escapeCard' })}>🧻 비상 휴지 사용</button>}
+        {meP.island > 0 && <button className="btn" disabled={acting || meP.cash < 100} onClick={() => act({ type: 'escape' })}>🔑 열쇠공 부르기 ({fmt(100)})</button>}
         <div className="parity">
-          {[[null, '일반'], ['odd', '홀'], ['even', '짝']].map(([v, label]) => (
+          {[[null, '운빨'], ['odd', '홀'], ['even', '짝']].map(([v, label]) => (
             <button key={label} className={parity === v ? 'on' : ''} onClick={() => setParity(v)}>{label}</button>
           ))}
         </div>
-        <button className="btn primary roll-btn" disabled={acting} onClick={() => act({ type: 'roll', parity })}>🎲 주사위 굴리기</button>
+        <button className="btn primary roll-btn" disabled={acting} onClick={() => act({ type: 'roll', parity })}>🎲 굴려라 인생아</button>
       </>
     );
   }
-  if (view.phase === 'travel') return <button className="btn" disabled={acting} onClick={() => act({ type: 'pass' })}>여행 포기 (주사위 굴리기)</button>;
+  if (view.phase === 'travel') return <button className="btn" disabled={acting} onClick={() => act({ type: 'pass' })}>포탈 무시하고 걷기 🚶</button>;
   if (view.phase === 'select') {
     return (
       <>
@@ -413,11 +413,11 @@ function BuildModal({ view, act, acting }) {
     <div className="modal"><div className="modal-card">
       <h3><TileTitle i={i} /></h3>
       <p>
-        {b.type === 'tourist' ? '관광지는 건물을 지을 수 없지만, 여러 곳을 가질수록 통행료가 올라갑니다.'
-          : pd.from === 4 ? <>호텔까지 완성! 랜드마크를 세우면 <b>인수가 불가능</b>하고 통행료가 크게 오릅니다.</>
-          : isLand ? '빈 땅입니다. 구입하고 건물을 함께 지을 수 있어요.' : `현재: ${LEVEL_NAMES[pd.from]}. 추가로 건설할 수 있습니다.`}
+        {b.type === 'tourist' ? '관광지는 건물은 못 짓지만, 여러 곳 모으면 통행료가 떡상합니다.'
+          : pd.from === 4 ? <>호텔까지 완성! 랜드마크 박으면 <b>강탈 불가</b> + 통행료 떡상. 플렉스 하시죠?</>
+          : isLand ? '주인 없는 땅! 지금 사면 건물까지 한 번에 올릴 수 있어요.' : `현재: ${LEVEL_NAMES[pd.from]}. 더 올릴 수 있습니다. 영끌 ㄱ?`}
       </p>
-      {pd.hotelLocked && <div className="note">🔒 호텔은 출발지를 한 바퀴 돈 뒤 지을 수 있어요.</div>}
+      {pd.hotelLocked && <div className="note">🔒 호텔은 한 바퀴 돌고 와야 지을 수 있어요. 아직 짬이 부족함</div>}
       <div className="opt-list">
         {pd.options.map((o) => {
           const names = [];
@@ -430,7 +430,7 @@ function BuildModal({ view, act, acting }) {
             </button>
           );
         })}
-        <button className="btn" disabled={acting} onClick={() => act({ type: 'pass' })}>{isLand ? '구입 안 함' : '건설 안 함'}</button>
+        <button className="btn" disabled={acting} onClick={() => act({ type: 'pass' })}>{isLand ? '안 사요 (아이쇼핑)' : '참는다'}</button>
       </div>
     </div></div>
   );
@@ -441,11 +441,11 @@ function TakeoverModal({ view, act, acting }) {
   const owner = view.players.find((p) => p.id === pd.owner);
   return (
     <div className="modal"><div className="modal-card">
-      <h3>💥 <TileTitle i={i} /> 인수</h3>
-      <p><b style={{ color: owner.color }}>{owner.name}</b>님의 도시입니다. 건설 비용의 2배를 내고 빼앗을 수 있어요!<br />현재 건물: {LEVEL_NAMES[view.tiles[i].level]}</p>
+      <h3>💥 <TileTitle i={i} /> 강탈?</h3>
+      <p><b style={{ color: owner.color }}>{owner.name}</b>님 땅입니다. 건설비 2배 내고 뺏을 수 있어요. 우정은... 잠시 넣어두세요<br />현재 건물: {LEVEL_NAMES[view.tiles[i].level]}</p>
       <div className="opt-list">
-        <button className="opt" disabled={acting} onClick={() => act({ type: 'takeover' })}><span>인수하기</span><span className="cost">-{fmt(pd.cost)}</span></button>
-        <button className="btn" disabled={acting} onClick={() => act({ type: 'pass' })}>인수 안 함</button>
+        <button className="opt" disabled={acting} onClick={() => act({ type: 'takeover' })}><span>😈 강탈하기</span><span className="cost">-{fmt(pd.cost)}</span></button>
+        <button className="btn" disabled={acting} onClick={() => act({ type: 'pass' })}>착하게 살기 😇</button>
       </div>
     </div></div>
   );
@@ -456,12 +456,12 @@ function GameOverModal({ view, me, api, exit }) {
   const ranked = [...view.players].sort((a, b) => (b.alive - a.alive) || (b.assets - a.assets));
   return (
     <div className="modal"><div className="modal-card">
-      <div className="winner"><div className="trophy">🏆</div><h3 style={{ justifyContent: 'center' }}>{w ? w.name : '무승부'} 승리!</h3><p>{view.winReason}</p></div>
+      <div className="winner"><div className="trophy">🏆</div><h3 style={{ justifyContent: 'center' }}>{w ? w.name : '무승부'} 승리!</h3><p>{view.winReason}<br />나머지 분들은... 수고하셨습니다 ㅋ</p></div>
       <ul className="rank">
         {ranked.map((p, k) => <li key={p.id}><span>{k + 1}. <span style={{ color: p.color }}>●</span> {p.name}</span><span>{p.alive ? fmt(p.assets) : '파산'}</span></li>)}
       </ul>
       <div className="row">
-        {view.host === me ? <button className="btn primary" onClick={() => api('rematch')}>🔁 다시 하기</button> : <span className="hint">방장이 다시 시작할 수 있어요</span>}
+        {view.host === me ? <button className="btn primary" onClick={() => api('rematch')}>🔁 한 판 더 (복수전)</button> : <span className="hint">방장이 다시 시작할 수 있어요</span>}
         <button className="btn" onClick={exit}>나가기</button>
       </div>
     </div></div>
@@ -484,7 +484,7 @@ function Tooltip({ tip, view }) {
               <br />소유: <span style={{ color: owner.color }}>●</span> {owner.name}
               <br />건물: {b.type === 'tourist' ? '관광지' : LEVEL_NAMES[st.level]}
               <br />통행료: <b>{fmt(st.toll)}</b>{st.festival ? ' 🎉' : ''}
-              {b.type === 'city' && st.level < 5 && <><br />인수 비용: {fmt(st.value * 2)}</>}
+              {b.type === 'city' && st.level < 5 && <><br />강탈 비용: {fmt(st.value * 2)}</>}
             </>
           ) : <><br />주인 없음</>}
         </>
