@@ -324,3 +324,13 @@ button, .char-btn, .mg-pig, .mg-door, .mg-pot { touch-action: manipulation; -web
 .hof-list .st { text-align: right; font-weight: 700; line-height: 1.2; }
 .hof-list .st small { color: var(--muted); font-weight: 400; }
 .room-list li .btn.small { flex-shrink: 0; }
+
+/* ---------- 카드 등급 ---------- */
+.card-pop .rarity { font-size: 12px; font-weight: 900; letter-spacing: 1px; background: rgba(255,255,255,.25); display: inline-block; padding: 3px 10px; border-radius: 10px; margin-bottom: 4px; }
+.card-pop.c-common { background: linear-gradient(160deg, #42a5f5, #7e57c2); border-color: #ffffff; }
+.card-pop.c-rare { background: linear-gradient(160deg, #ab47bc, #ec407a); border-color: #ffd54f; box-shadow: 0 0 0 4px rgba(236,64,122,.35), 0 20px 50px rgba(0,0,0,.45); }
+.card-pop.c-legend { background: linear-gradient(135deg, #ffb300, #ff6f00 40%, #ffd54f 60%, #ff8f00); border-color: #fff8e1; color: #3b2a00; box-shadow: 0 0 30px 8px rgba(255,213,79,.8), 0 20px 50px rgba(0,0,0,.45); overflow: hidden; animation: flip .5s ease-out, legendGlow 1s ease-in-out infinite alternate; }
+.card-pop.c-legend::after { content: ''; position: absolute; top: -50%; left: -60%; width: 40%; height: 200%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); transform: rotate(20deg); animation: shine 1.2s ease-in-out infinite; }
+@keyframes shine { from { left: -60%; } to { left: 130%; } }
+@keyframes legendGlow { from { box-shadow: 0 0 20px 4px rgba(255,213,79,.6), 0 20px 50px rgba(0,0,0,.45); } to { box-shadow: 0 0 45px 14px rgba(255,213,79,.95), 0 20px 50px rgba(0,0,0,.45); } }
+.ptitle { font-size: 11px; font-weight: 900; color: #7e57c2; margin-top: -2px; }

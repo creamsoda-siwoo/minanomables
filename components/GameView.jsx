@@ -14,7 +14,8 @@ import MiniGame from './MiniGame';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmt = (v) => `${Number(v).toLocaleString('ko-KR')}만`;
-const CARD_ICONS = { angel: '👩', discount: '🏷️', escape: '🧻', bonus: '🎟️', donate: '🛍️', gostart: '🏃', goisland: '🚽', gotravel: '🌀', festival: '🪩', back3: '🕺', forcesell: '😈', typhoon: '🤪', birthday: '🎂', dripfail: '🥶' };
+const CARD_ICONS = { angel: '👩', discount: '🏷️', escape: '🧻', bonus: '🎟️', donate: '🛍️', gostart: '🏃', goisland: '🚽', gotravel: '🌀', festival: '🪩', back3: '🕺', forcesell: '😈', typhoon: '🤪', birthday: '🎂', dripfail: '🥶', mission: '🎮', swap: '🔄', cashswap: '🏦', pigeon: '🐦', sleep: '😴', wifi: '📶', refund: '🧾', robin: '🏹', title: '📛', mirror: '🪞', noise: '📢' };
+const RARITY = { common: { label: '★ 일반', cls: 'c-common' }, rare: { label: '★★ 레어', cls: 'c-rare' }, legend: { label: '★★★ 전설', cls: 'c-legend' } };
 const EMOTES = ['😂', '🤡', '💩', '😭', '😡', '🙏', '🐔', '😎'];
 const LEVEL_ICON = ['', '🟫', '🏠', '🏢', '🏨', '🏛️'];
 const PHASE_TEXT = { roll: '손목 스냅 준비 중', travel: '어디로 순간이동할지 고민 중', build: '건물 올릴까 말까 고민 중', takeover: '강탈할까 말까 눈치 보는 중', select: '칸 고르는 중', minigame: '미니게임 미션 수행 중 (손에 땀)' };
@@ -133,7 +134,9 @@ export default function GameView({ room, me, api, subscribe, onExit, spectator =
         break;
       case 'toll': sfx.fart(); say(e.pid, LINES.pay); setTimeout(() => say(e.to, LINES.earn), 400); await sleep(180); break;
       case 'card':
-        setCard(e.card); sfx.fanfare(); say(e.pid, LINES.card);
+        setCard(e.card);
+        if (e.card.rarity === 'legend') { sfx.jackpot(); banner('✨ 전설 카드 ✨'); sceneRef.current?.celebrate('#ffd54f'); } else sfx.fanfare();
+        say(e.pid, e.card.rarity === 'legend' ? ['이게 뜬다고?', '전설 실화?', '손 떨려'] : LINES.card);
         await sleep(1100);
         setCard(null);
         break;
@@ -174,6 +177,10 @@ export default function GameView({ room, me, api, subscribe, onExit, spectator =
         say(e.pid, ['부자다!!!', '이게 다 내꺼?', '잭팟 실화?']);
         sceneRef.current?.celebrate('#ffd54f');
         await sleep(1300);
+        break;
+      case 'sleepSkip':
+        say(e.pid, ['zzZ...', '5분만...', '알람 언제 울림?']);
+        await sleep(500);
         break;
       case 'news':
         sfx.turn();
@@ -462,7 +469,8 @@ export default function GameView({ room, me, api, subscribe, onExit, spectator =
       {view && !locked && view.phase === 'gameover' && <GameOverModal view={view} me={me} api={api} exit={exit} />}
 
       {card && (
-        <div className="card-pop">
+        <div className={`card-pop ${(RARITY[card.rarity] || RARITY.common).cls}`}>
+          <div className="rarity">{(RARITY[card.rarity] || RARITY.common).label}</div>
           <div className="ic">{CARD_ICONS[card.id] || '🃏'}</div>
           <h4>{card.name}</h4>
           <p>{card.desc}</p>
@@ -489,9 +497,10 @@ function Players({ view, me, online }) {
               {offline && <span className="off">연결끊김</span>}
               {rp.afk && !p.isBot && <span className="off">자리비움</span>}
             </div>
+            {p.title && <div className="ptitle">📛 {p.title}</div>}
             <div className="cash">{p.alive ? fmt(p.cash) : '파산'}</div>
             <div className="sub"><span>총자산 {fmt(p.assets)}</span><span>🏠{owned}</span><span>🔄{p.laps}바퀴</span></div>
-            <div className="badges">{p.cards.map((c) => CARD_ICONS[c]).join('')}{p.island > 0 ? ` 🚽${p.island}` : ''}{p.travel ? ' 🌀' : ''}</div>
+            <div className="badges">{p.cards.map((c) => CARD_ICONS[c]).join('')}{p.island > 0 ? ` 🚽${p.island}` : ''}{p.sleep > 0 ? ' 😴' : ''}{p.travel ? ' 🌀' : ''}</div>
           </div>
         );
       })}
