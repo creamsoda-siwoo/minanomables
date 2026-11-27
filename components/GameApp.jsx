@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/client/supabase';
 import { getSession, store } from '@/lib/client/session';
 import GameView from './GameView';
+import { bgm } from '@/lib/client/bgm';
 import { CHARACTERS, charOf } from '@/lib/game/characters';
 
 const TABLE = 'game_rooms';
@@ -13,7 +14,10 @@ export default function GameApp() {
   const [room, setRoom] = useState(null);
   const [toast, setToast] = useState(null);
   const [configError, setConfigError] = useState(null);
+  const [spectating, setSpectating] = useState(false);
+  const spectRef = useRef(false);
   const roomRef = useRef(null);
+  const watchRef = useRef(null);
   const listeners = useRef(new Set());
   const toastTimer = useRef();
 
@@ -35,6 +39,8 @@ export default function GameApp() {
   }, []);
 
   const leaveToLobby = useCallback((msg) => {
+    spectRef.current = false;
+    setSpectating(false);
     roomRef.current = null;
     setRoom(null);
     store.set('dwt-room', '');
@@ -65,9 +71,11 @@ export default function GameApp() {
     const s = getSession();
     setSession(s);
     const urlCode = new URLSearchParams(window.location.search).get('room');
+    const watchCode = new URLSearchParams(window.location.search).get('watch');
     const saved = store.get('dwt-room');
     const name = store.get('dwt-name');
     (async () => {
+      if (watchCode) { await watchRef.current(watchCode); return; }
       if (urlCode && name) { await api('join', { code: urlCode.toUpperCase(), name, char: store.get('dwt-char') || 'chick' }, { silent: true }); return; }
       if (saved) {
         const { data } = await supabase().from(TABLE).select('*').eq('code', saved).maybeSingle();
@@ -80,8 +88,10 @@ export default function GameApp() {
   // 방 Realtime 구독 + 폴링 백업
   useEffect(() => {
     if (!code) return;
-    store.set('dwt-room', code);
-    window.history.replaceState(null, '', `?room=${code}`);
+    if (!spectRef.current) {
+      store.set('dwt-room', code);
+      window.history.replaceState(null, '', `?room=${code}`);
+    } else window.history.replaceState(null, '', `?watch=${code}`);
     const sb = supabase();
     const ch = sb.channel(`rows:${code}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLE, filter: `code=eq.${code}` }, (payload) => {
@@ -103,10 +113,33 @@ export default function GameApp() {
 
   // 내보내졌는지 확인
   useEffect(() => {
-    if (room && session && !room.players.some((p) => p.id === session.pid)) leaveToLobby('방에서 나왔습니다.');
-  }, [room, session, leaveToLobby]);
+    if (!room || !session) return;
+    if (spectating) {
+      if (room.status === 'lobby') leaveToLobby('게임이 끝나서 관전을 마쳤어요');
+      return;
+    }
+    if (!room.players.some((p) => p.id === session.pid)) leaveToLobby('방에서 나왔습니다.');
+  }, [room, session, leaveToLobby, spectating]);
 
   const subscribe = useCallback((fn) => { listeners.current.add(fn); return () => listeners.current.delete(fn); }, []);
+
+  // 관전: 플레이어로 참가하지 않고 게임 화면만 실시간으로 구독
+  const watch = useCallback(async (c) => {
+    const { data } = await supabase().from(TABLE).select('*').eq('code', String(c).toUpperCase()).maybeSingle();
+    if (!data) return showToast('방을 찾을 수 없어요.');
+    if (data.status === 'lobby') return showToast('아직 시작 안 한 방이에요. 입장해서 같이 하세요!');
+    spectRef.current = true;
+    setSpectating(true);
+    roomRef.current = null;
+    applyRow(data);
+  }, [applyRow, showToast]);
+
+  watchRef.current = watch;
+
+  // 배경음악: 화면에 따라 곡 전환
+  const [bgmOn, setBgmOn] = useState(true);
+  useEffect(() => { const off = bgm.subscribe(setBgmOn); bgm.init(); return off; }, []);
+  useEffect(() => { bgm.play(room && room.status !== 'lobby' ? 'game' : 'lobby'); }, [room?.status, room]);
 
   if (configError) {
     return (
@@ -119,7 +152,8 @@ export default function GameApp() {
   }
 
   let screen;
-  if (!room || !session) screen = <Lobby api={api} showToast={showToast} />;
+  if (!room || !session) screen = <Lobby api={api} showToast={showToast} onWatch={watch} />;
+  else if (spectating) screen = <GameView key={'w' + room.code + room.created_at} spectator room={room} me={session.pid} api={api} subscribe={subscribe} onExit={() => leaveToLobby()} />;
   else if (room.status === 'lobby') screen = <Waiting room={room} me={session.pid} api={api} onLeave={() => leaveToLobby()} showToast={showToast} />;
   else screen = <GameView key={room.code + room.created_at} room={room} me={session.pid} api={api} subscribe={subscribe} onExit={() => leaveToLobby()} />;
 
@@ -127,6 +161,7 @@ export default function GameApp() {
     <>
       {screen}
       {toast && <div className="toast">{toast}</div>}
+      {(!room || room.status === 'lobby') && <button className="bgm-btn" title="배경음악" onClick={() => bgm.toggle()}>{bgmOn ? '🎵' : '🔇'}</button>}
     </>
   );
 }
@@ -208,7 +243,7 @@ function useChannel(name, me, meta) {
 }
 
 // ---------------- 로비 ----------------
-function Lobby({ api, showToast }) {
+function Lobby({ api, showToast, onWatch }) {
   const [name, setName] = useState('');
   const [char, setChar] = useState('chick');
   const [code, setCode] = useState('');
@@ -309,7 +344,7 @@ function Lobby({ api, showToast }) {
               <h3>게임 중 <span className="count">{playing.length}</span></h3>
               <ul className="room-list dim">
                 {playing.slice(0, 5).map((r) => (
-                  <li key={r.code}><div className="room-info"><b>{(r.settings && r.settings.name) || r.code}</b><span className="sub">{r.players.map((p) => charOf(p.char).emoji).join('')} 열심히 싸우는 중</span></div></li>
+                  <li key={r.code}><div className="room-info"><b>{(r.settings && r.settings.name) || r.code}</b><span className="sub">{r.players.map((p) => charOf(p.char).emoji).join('')} 열심히 싸우는 중</span></div><button className="btn small" onClick={() => { const n = name.trim(); if (n) store.set('dwt-name', n); onWatch(r.code); }}>👀 관전</button></li>
                 ))}
               </ul>
             </>
@@ -318,6 +353,7 @@ function Lobby({ api, showToast }) {
         </div>
 
         <div className="lobby-card chatcard">
+          <HallOfFame me={me} />
           <h3>🗣️ 로비 채팅</h3>
           <div className="online-list">{online.slice(0, 20).map((u) => <span key={u.id} className="chip-user">{u.emoji} {u.name}</span>)}</div>
           <ChatBox messages={messages} onSend={send} />
@@ -325,6 +361,36 @@ function Lobby({ api, showToast }) {
       </div>
       {creating && <CreateModal onClose={() => setCreating(false)} onCreate={create} busy={busy} defaultName={`${name.trim() || '누군가'}의 방`} />}
     </section>
+  );
+}
+
+function HallOfFame({ me }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    const load = async () => {
+      const { data } = await supabase().from('hall_of_fame').select('player_id,name,char,wins,games,best_assets').order('wins', { ascending: false }).order('best_assets', { ascending: false }).limit(10);
+      setRows(data || []);
+    };
+    load();
+    const iv = setInterval(load, 30000);
+    return () => clearInterval(iv);
+  }, []);
+  return (
+    <div className="hof">
+      <h3>🏆 명예의 전당</h3>
+      {rows && rows.length === 0 && <div className="hint">아직 기록이 없어요. 첫 우승자가 되어보세요!</div>}
+      {rows && rows.length > 0 && (
+        <ol className="hof-list">
+          {rows.map((r, k) => (
+            <li key={r.player_id} className={r.player_id === me ? 'me' : ''}>
+              <span className="rk">{['🥇', '🥈', '🥉'][k] || k + 1}</span>
+              <span className="nm">{charOf(r.char).emoji} {r.name}</span>
+              <span className="st">{r.wins}승 / {r.games}판<br /><small>최고 {Number(r.best_assets).toLocaleString('ko-KR')}만</small></span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

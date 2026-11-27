@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/client/supabase';
 import { store } from '@/lib/client/session';
 import { sfx, setMuted } from '@/lib/client/sfx';
+import { bgm } from '@/lib/client/bgm';
 import { Game } from '@/lib/game/engine';
 import { botAction } from '@/lib/game/bot';
 import { BOARD, LEVEL_NAMES, TOLL_MULT } from '@/lib/game/board';
@@ -39,7 +40,9 @@ function toView(row) {
   return { ...g.publicState(), deadline: row.deadline, recvAt: row._recvAt, updatedAt: row.updated_at, roomPlayers: row.players, host: row.host };
 }
 
-export default function GameView({ room, me, api, subscribe, onExit }) {
+export default function GameView({ room, me, api, subscribe, onExit, spectator = false }) {
+  const [bgmOn, setBgmOn] = useState(bgm.enabled);
+  useEffect(() => bgm.subscribe(setBgmOn), []);
   const wrapRef = useRef(null);
   const fxRef = useRef(null);
   const sceneRef = useRef(null);
@@ -134,7 +137,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         await sleep(1100);
         setCard(null);
         break;
-      case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) banner('랜드마크 플렉스!'); await sleep(180); break;
+      case 'build': sfx.build(); scene.updateTiles(st.tiles, st.players); if (e.level === 5) { banner('랜드마크 플렉스!'); sfx.landmark(); } await sleep(180); break;
       case 'takeover': banner('강탈 ㅋㅋ'); say(e.from, LINES.stolen); setTimeout(() => say(e.pid, LINES.steal), 600); scene.updateTiles(st.tiles, st.players); sfx.build(); await sleep(240); break;
       case 'festival': banner('파티각!'); scene.updateTiles(st.tiles, st.players); sfx.fanfare(); break;
       case 'sold': scene.updateTiles(st.tiles, st.players); break;
@@ -148,7 +151,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
       case 'minigameResult': {
         const gr = GRADES[e.grade];
         banner(`${e.grade}등급 · ${gr.title}`);
-        if (e.reward > 0) { sfx.fanfare(); say(e.pid, LINES.win); } else { sfx.fart(); say(e.pid, LINES.fail); }
+        if (e.reward > 0) { sfx.fanfare(); say(e.pid, LINES.win); } else { sfx.boing(); say(e.pid, LINES.fail); }
         await sleep(1250);
         break;
       }
@@ -166,7 +169,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
         await sleep(2800);
         break;
       case 'jackpot':
-        sfx.fanfare(); setTimeout(sfx.coin, 300); setTimeout(sfx.coin, 600);
+        sfx.jackpot(); setTimeout(sfx.fanfare, 700);
         banner(`💰 잭팟 ${fmt(e.amount)}!!!`);
         say(e.pid, ['부자다!!!', '이게 다 내꺼?', '잭팟 실화?']);
         sceneRef.current?.celebrate('#ffd54f');
@@ -288,7 +291,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
     const p = sceneRef.current?.pawnScreenPos(pid);
     return p ? { x: p.x, y: p.y - 30 } : null;
   };
-  const myInfo = () => room.players.find((p) => p.id === me) || {};
+  const myInfo = () => room.players.find((p) => p.id === me) || { name: `👀${(store.get('dwt-name') || '관전자').slice(0, 10)}`, color: '#8a8fa3' };
   const sendChat = (e) => {
     e.preventDefault();
     const text = chatText.trim();
@@ -374,6 +377,7 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
   }, [tip]);
 
   const exit = async () => {
+    if (spectator) { onExit(); return; }
     if (view && view.phase !== 'gameover' && !window.confirm('나가면 봇이 대신 플레이합니다. 봇이 더 잘할 수도? 나갈까요?')) return;
     await api('leave');
     onExit();
@@ -392,7 +396,10 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
       <div id="topbar">
         {view && <span id="roundInfo">라운드 {Math.min(view.round, view.maxRounds)} / {view.maxRounds}</span>}
         {view && <span className="jackpot" title="벌금·세금이 쌓이는 잭팟! 파티각 칸에 도착하면 가져가요">💰 {fmt(view.jackpot || 0)}</span>}
-        <button className="btn small ghost" title="소리" onClick={toggleMute}>{muted ? '🔇' : '🔊'}</button>
+        {spectator && <span className="spect-badge">👀 관전 중</span>}
+        {(() => { const n = Object.keys(online).filter((id) => !room.players.some((p) => p.id === id)).length; return n > 0 && !spectator ? <span className="spect-badge">👀 {n}</span> : null; })()}
+        <button className="btn small ghost" title="배경음악" onClick={() => bgm.toggle()}>{bgmOn ? '🎵' : '🎶'}</button>
+        <button className="btn small ghost" title="효과음" onClick={toggleMute}>{muted ? '🔇' : '🔊'}</button>
         <button className="btn small ghost" title="저사양 모드 (새로고침 후 적용)" onClick={() => { const on = store.get('dwt-lowfx') !== '1'; store.set('dwt-lowfx', on ? '1' : '0'); window.location.reload(); }}>{lowfx ? '🐢' : '⚡'}</button>
         <button className="btn small ghost" title="카메라 초기화" onClick={() => sceneRef.current?.resetCamera()}>🎥</button>
         <button className="btn small ghost" title="기록/채팅" onClick={() => setPanelOpen((o) => !(o ?? (window.innerWidth > 820)))}>💬</button>
@@ -409,13 +416,14 @@ export default function GameView({ room, me, api, subscribe, onExit }) {
             : <><span style={{ color: cur.color }}>●</span> {cur.name}님의 차례 <span className="sub">{PHASE_TEXT[view.phase]}...</span></>}
         </div>
         <TimerBar view={view} />
-        <div className="auto-seg">
+        {!spectator && <div className="auto-seg">
           {[['off', '✋ 수동'], ['roll', '🎲 자동 굴림'], ['full', '🤖 풀오토']].map(([v, l]) => (
             <button key={v} className={autoMode === v ? 'on' : ''} onClick={() => changeAuto(v)}>{l}</button>
           ))}
-        </div>
+        </div>}
         <div className="actions">
           {view && !locked && meP && !meP.alive && view.phase !== 'gameover' && <span className="hint">파산했습니다. 관전 중...</span>}
+          {spectator && view && view.phase !== 'gameover' && <span className="hint">👀 관전 중! 채팅·이모티콘으로 훈수 두기 가능</span>}
           {mine && <Actions view={view} meP={meP} act={act} acting={acting} parity={parity} setParity={setParity} />}
         </div>
       </div>
